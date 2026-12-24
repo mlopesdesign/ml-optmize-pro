@@ -379,7 +379,7 @@ class ML_Optimize_Pro_Admin_Page {
 			<?php self::module_open_card( 'Limpar agora' ); ?>
 				<?php self::field_toggle( 'db_cleanup_revisions', 'Revisões', 'Apaga as versões antigas dos posts.' ); ?>
 				<?php self::field_toggle( 'db_cleanup_autodrafts', 'Rascunhos automáticos', 'Apaga os rascunhos vazios com mais de um dia.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_trash', 'Lixeira', 'Apaga de vez os posts e páginas que estão na lixeira.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_trash', 'Lixeira', 'Apaga de vez os posts, páginas e mídias que estão na lixeira.' ); ?>
 				<?php self::field_toggle( 'db_cleanup_spam', 'Comentários spam', 'Apaga os comentários marcados como spam.' ); ?>
 				<?php self::field_toggle( 'db_cleanup_transients', 'Dados temporários vencidos', 'Apaga os dados temporários que já venceram.' ); ?>
 				<?php self::field_toggle( 'db_cleanup_optimize', 'Compactar tabelas', 'Roda junto com a limpeza. Tabelas acima de 64 MB são puladas para não travar o site.' ); ?>
@@ -515,7 +515,7 @@ class ML_Optimize_Pro_Admin_Page {
 			<?php self::module_open_card( 'Exportar, importar e restaurar' ); ?>
 				<div class="mlopt-shortcuts">
 				<button type="button" class="button mlopt-btn" data-action="export-settings">
-					<span class="dashicons dashicons-download"></span> Exportar configuraçãouração
+					<span class="dashicons dashicons-download"></span> Exportar configuração
 				</button>
 				<button type="button" class="button mlopt-btn" data-action="import-settings">
 					<span class="dashicons dashicons-upload"></span> Importar configuração
@@ -603,7 +603,7 @@ class ML_Optimize_Pro_Admin_Page {
 		echo '<div class="mlopt-page-title"><h1>' . esc_html( self::$page_title[0] ) . '</h1><p class="mlopt-admin-intro">' . esc_html( self::$page_title[1] ) . '</p></div>';
 		$others = ML_Optimize_Pro_Settings::is_on( 'cache_enabled' ) ? ML_Optimize_Pro_Admin::other_page_caches() : array();
 		if ( $others ) {
-			echo '<div class="mlopt-notice"><strong>Outro cache de página está ligado neste site:</strong> ' . esc_html( implode( ', ', $others ) ) . '. Dois caches juntos podem mostrar página antiga. Deixe só um deles cuidando das páginas.</div>';
+			echo '<div class="mlopt-notice"><strong>Outro plugin de cache está ativo neste site:</strong> ' . esc_html( implode( ', ', $others ) ) . '. Se o cache de página dele estiver ligado, os dois juntos podem mostrar página antiga: deixe só um cuidando das páginas.</div>';
 		}
 	}
 

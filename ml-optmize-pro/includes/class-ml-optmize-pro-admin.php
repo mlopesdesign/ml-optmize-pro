@@ -144,7 +144,9 @@ class ML_Optimize_Pro_Admin {
 			'strings'  => array(
 				'confirmReset'  => __( 'Restaurar todas as configurações para o padrão?', 'ml-optmize-pro' ),
 				'confirmPurge'  => __( 'Limpar todo o cache?', 'ml-optmize-pro' ),
-				'confirmDb'     => __( 'Limpar o banco agora? O que está marcado na aba Banco de dados é apagado de vez, inclusive a lixeira.', 'ml-optmize-pro' ),
+				'confirmDb'     => __( 'Limpar o banco agora? Isto é apagado de vez: %s.', 'ml-optmize-pro' ),
+				'dbItems'       => self::db_items(),
+				'dbNothing'     => __( 'Nada marcado para limpar', 'ml-optmize-pro' ),
 				'purged'        => __( 'Cache limpo: %d arquivos', 'ml-optmize-pro' ),
 				'dbWorking'     => __( 'Limpando: %d itens', 'ml-optmize-pro' ),
 				'dbDone'        => __( 'Banco limpo: %d itens', 'ml-optmize-pro' ),
@@ -368,7 +370,8 @@ class ML_Optimize_Pro_Admin {
 			}
 			if ( in_array( $key, self::LIST_FIELDS, true ) && is_string( $value ) ) {
 				// Listas: um item por linha (sanitize_text_field juntava tudo numa linha só).
-				$text          = sanitize_textarea_field( $value );
+				// Linha a linha, sem mexer em endereço com %20.
+				$text          = implode( "\n", array_filter( array_map( 'trim', explode( "\n", wp_strip_all_tags( $value ) ) ), 'strlen' ) );
 				$clean[ $key ] = in_array( $key, array( 'cache_excluded_urls', 'cdn_excludes' ), true ) ? preg_split( '/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY ) : $text;
 			} elseif ( is_array( $value ) ) {
 				$clean[ $key ] = array_map( 'sanitize_text_field', $value );
@@ -388,7 +391,9 @@ class ML_Optimize_Pro_Admin {
 		$bc_before = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
 		ML_Optimize_Pro_Settings::save( $clean );
 		$bc_after = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
-		if ( 'cache' === $module && $bc_before !== $bc_after ) {
+		// Também quando o arquivo não bate com a opção (uma gravação anterior pode ter sido desfeita).
+		$bc_differs = in_array( ML_Optimize_Pro_Browser_Cache::detect_server(), array( 'apache', 'litespeed' ), true ) && (bool) $bc_after[0] !== ML_Optimize_Pro_Browser_Cache::is_applied();
+		if ( 'cache' === $module && ( $bc_before !== $bc_after || $bc_differs ) ) {
 			update_option( 'ml_optimize_pro_bc_applied', 1, false );
 			$result = ML_Optimize_Pro_Browser_Cache::apply();
 			if ( is_wp_error( $result ) ) {
@@ -397,6 +402,28 @@ class ML_Optimize_Pro_Admin {
 		}
 		ML_Optimize_Pro_Logs::add( 'admin', sprintf( 'Configurações salvas: %s.', self::module_name( $module ) ), 'info' );
 		wp_send_json_success();
+	}
+
+	/**
+	 * O que a limpeza do banco vai apagar, conforme a configuração salva.
+	 *
+	 * @return array
+	 */
+	private static function db_items() {
+		$items = array(
+			'db_cleanup_revisions'  => 'revisões',
+			'db_cleanup_autodrafts' => 'rascunhos automáticos',
+			'db_cleanup_trash'      => 'lixeira',
+			'db_cleanup_spam'       => 'comentários spam',
+			'db_cleanup_transients' => 'dados temporários vencidos',
+		);
+		$on = array();
+		foreach ( $items as $key => $label ) {
+			if ( ML_Optimize_Pro_Settings::is_on( $key ) ) {
+				$on[] = $label;
+			}
+		}
+		return $on;
 	}
 
 	/**

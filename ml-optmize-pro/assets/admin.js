@@ -65,16 +65,8 @@
 		}, type === 'error' ? 9000 : 2400);
 	}
 
-	// === SAVE MODULE ===
-	$(document).on('click', '.mlopt-btn-save', function(){
-		const $btn = $(this);
-		const $form = $btn.closest('form');
-		const module = $btn.data('save') || $form.data('module');
-		const $status = $form.find('.mlopt-save-status');
-		$btn.prop('disabled', true);
-		setStatus($status, strings.saving || 'Salvando...');
-
-		// Coleta todos os fields do form.
+	// Coleta todos os campos de uma aba.
+	function readForm($form, module) {
 		const payload = {};
 		$form.find('input, textarea, select').each(function(){
 			const $f = $(this);
@@ -94,6 +86,27 @@
 			const rules = collectRules();
 			payload['rules_json'] = JSON.stringify(rules);
 		}
+		return payload;
+	}
+
+	// Enter num campo salva a aba em vez de sair dela sem salvar.
+	$(document).on('submit', '.mlopt-form', function(e){
+		const $save = $(this).find('.mlopt-btn-save');
+		if (!$save.length) return;
+		e.preventDefault();
+		$save.trigger('click');
+	});
+
+	// === SAVE MODULE ===
+	$(document).on('click', '.mlopt-btn-save', function(){
+		const $btn = $(this);
+		const $form = $btn.closest('form');
+		const module = $btn.data('save') || $form.data('module');
+		const $status = $form.find('.mlopt-save-status');
+		$btn.prop('disabled', true);
+		setStatus($status, strings.saving || 'Salvando...');
+
+		const payload = readForm($form, module);
 
 		mloptAjax('ml_optimize_pro_save_module', { module: module, payload: JSON.stringify(payload) })
 			.done(function(r){
@@ -127,9 +140,24 @@
 				});
 				break;
 			case 'run-db':
-				if (!confirm(strings.confirmDb)) { $btn.prop('disabled', false); return; }
+				// Na aba Banco de dados vale o que está marcado na tela: salva primeiro, limpa depois.
+				const $db = $btn.closest('form[data-module="database"]');
+				const items = $db.length ? $db.find('.mlopt-field-toggle').has('input[name^="db_cleanup_"]:checked').not(':has([name="db_cleanup_enabled"],[name="db_cleanup_optimize"])').map(function(){
+					return $(this).find('.mlopt-field-label').text().toLowerCase();
+				}).get() : strings.dbItems;
+				const compact = $db.length && $db.find('[name="db_cleanup_optimize"]').is(':checked');
+				if (!items.length && !compact) { $btn.prop('disabled', false); setLabel($btn, strings.dbNothing); return; }
+				if (items.length && !confirm(fill(strings.confirmDb, items.join(', ')))) { $btn.prop('disabled', false); return; }
 				setLabel($btn, fill(strings.dbWorking, 0));
-				cleanDb($btn, 0, 0);
+				if (!$db.length) { cleanDb($btn, 0, 0); break; }
+				mloptAjax('ml_optimize_pro_save_module', { module: 'database', payload: JSON.stringify(readForm($db, 'database')) }).done(function(r){
+					if (r && r.success) { cleanDb($btn, 0, 0); return; }
+					$btn.prop('disabled', false);
+					setLabel($btn, strings.error);
+				}).fail(function(){
+					$btn.prop('disabled', false);
+					setLabel($btn, strings.error);
+				});
 				break;
 			case 'check-update':
 				mloptAjax('ml_optimize_pro_check_update').always(function(r){
@@ -242,7 +270,7 @@
 				}
 				rule[k] = v;
 			});
-			if (rule.handles && rule.handles.length) out.push(rule);
+			if (rule.handles && rule.handles.length) out.push(Object.assign({}, $r.data('extra') || {}, rule));
 		});
 		return out;
 	}
@@ -265,6 +293,7 @@
 			$r.find('[data-k="type"]').val(r.type || 'all');
 			$r.find('[data-k="device"]').val(r.device || 'all');
 			$r.find('[data-k="note"]').val(r.note || '');
+			$r.data('extra', { ids: r.ids || [], post_types: r.post_types || [] });
 		});
 	}
 })(jQuery);

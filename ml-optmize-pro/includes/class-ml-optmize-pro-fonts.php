@@ -202,7 +202,7 @@ class ML_Optimize_Pro_Fonts {
 		$path     = $dir . $filename;
 		if ( ! file_exists( $path ) || ! filesize( $path ) ) {
 			$body = self::fetch_url( $url );
-			if ( ! $body || strlen( $body ) !== @file_put_contents( $path, $body, LOCK_EX ) ) {
+			if ( ! $body || strlen( $body ) !== @file_put_contents( $path, $body ) ) {
 				return null;
 			}
 		}
