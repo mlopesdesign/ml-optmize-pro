@@ -45,6 +45,11 @@ class ML_Optimize_Pro_Cache {
 	 */
 	public static function register() {
 		add_action( 'init', array( __CLASS__, 'maybe_reset_old_cache' ), 1 );
+		// O endereco que esta no ar sai do cache antes de o post mudar, ir para a lixeira ou ser apagado.
+		foreach ( array( 'pre_post_update', 'wp_trash_post', 'before_delete_post' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'purge_current_link' ) );
+		}
+		add_action( 'transition_comment_status', array( __CLASS__, 'purge_on_comment_status' ), 10, 3 );
 		// Se admin, nao cacheia.
 		if ( is_admin() ) {
 			return;
@@ -86,7 +91,7 @@ class ML_Optimize_Pro_Cache {
 		 */
 		$prefixes = (array) apply_filters(
 			'ml_optimize_pro_cache_bypass_cookies',
-			array( 'wordpress_logged_in_', 'wordpress_sec_', 'wp-postpass_', 'comment_author_', 'woocommerce_items_in_cart', 'woocommerce_cart_hash', 'wp_woocommerce_session_', 'edd_' )
+			array( 'wordpress_logged_in_', 'wordpress_sec_', 'wp-postpass_', 'comment_author_', 'woocommerce_items_in_cart', 'woocommerce_cart_hash', 'wp_woocommerce_session_', 'woocommerce_recently_viewed', 'edd_' )
 		);
 		foreach ( array_keys( $_COOKIE ) as $name ) {
 			$name = (string) $name;
@@ -96,7 +101,7 @@ class ML_Optimize_Pro_Cache {
 				}
 			}
 			// Carrinho de outros plugins de loja.
-			if ( preg_match( '/cart|carrinho|basket/i', $name ) ) {
+			if ( preg_match( '/(^|[_-])(shopping|my|wc|wp)?(cart|carrinho|basket)([_-]|$)/i', $name ) ) {
 				return true;
 			}
 		}
@@ -132,6 +137,10 @@ class ML_Optimize_Pro_Cache {
 				return true;
 			}
 			if ( 0 === stripos( $header, 'cache-control:' ) && preg_match( '/no-store|no-cache|private/i', $header ) ) {
+				return true;
+			}
+			// Mapa do site e outros formatos: o cache guarda so paginas HTML.
+			if ( 0 === stripos( $header, 'content-type:' ) && false === stripos( $header, 'text/html' ) ) {
 				return true;
 			}
 		}
@@ -249,7 +258,7 @@ class ML_Optimize_Pro_Cache {
 		if ( file_exists( $file ) ) {
 			$mtime = (int) filemtime( $file );
 			$lifespan = (int) ML_Optimize_Pro_Settings::get( 'cache_lifespan', 10 * HOUR_IN_SECONDS );
-			if ( $lifespan > 0 && ( time() - $mtime ) < $lifespan ) {
+			if ( $lifespan > 0 && ( time() - $mtime ) < $lifespan && filesize( $file ) > 0 ) {
 				// Serve cache.
 				header( 'X-ML-Optimize-Pro-Cache: HIT' );
 				header( 'X-ML-Optimize-Pro-Cache-Key: ' . sanitize_key( $key ) );
@@ -287,14 +296,39 @@ class ML_Optimize_Pro_Cache {
 		if ( ! is_dir( $dir ) ) {
 			wp_mkdir_p( $dir );
 		}
-		if ( '__q' === substr( $key, -3 ) && count( (array) glob( $dir . '/*__q' . self::CACHE_FILE_EXT ) ) >= self::MAX_QUERY_FILES ) {
+		if ( '__q' === substr( $key, -3 ) && ! self::has_room_for_query( $dir ) ) {
 			return $html;
 		}
 		// Comentario marcador no HTML (ajuda debug).
 		$marker = '<!-- ML Optimize Pro cache: ' . esc_attr( $key ) . ' @ ' . current_time( 'mysql' ) . ' -->';
 		$html = $html . "\n" . $marker;
-		@file_put_contents( $file, $html, LOCK_EX );
+		// Grava ao lado e troca o nome: ninguem recebe pagina vazia ou pela metade.
+		$tmp = $file . '.' . uniqid( 'tmp', true );
+		if ( strlen( $html ) !== @file_put_contents( $tmp, $html ) || ! @rename( $tmp, $file ) ) {
+			@unlink( $tmp );
+		}
 		return $html;
+	}
+
+	/**
+	 * Cabe mais uma pagina com "?" no endereco? No limite, retira antes as vencidas.
+	 *
+	 * @param string $dir Pasta.
+	 * @return bool
+	 */
+	private static function has_room_for_query( $dir ) {
+		$files = (array) glob( $dir . '/*__q' . self::CACHE_FILE_EXT );
+		if ( count( $files ) < self::MAX_QUERY_FILES ) {
+			return true;
+		}
+		$limit = time() - (int) ML_Optimize_Pro_Settings::get( 'cache_lifespan', 10 * HOUR_IN_SECONDS );
+		$freed = 0;
+		foreach ( $files as $old ) {
+			if ( (int) @filemtime( $old ) < $limit && @unlink( $old ) ) {
+				$freed++;
+			}
+		}
+		return $freed > 0;
 	}
 
 	/**
@@ -368,6 +402,34 @@ class ML_Optimize_Pro_Cache {
 			}
 		}
 		return $count > 0;
+	}
+
+	/**
+	 * Retira do cache o endereco atual de um post publicado (antes de ele mudar).
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function purge_current_link( $post_id ) {
+		if ( ! ML_Optimize_Pro_Settings::is_on( 'cache_purge_on_update' ) || 'publish' !== get_post_status( $post_id ) ) {
+			return;
+		}
+		$url = get_permalink( $post_id );
+		if ( $url ) {
+			self::purge_url( $url );
+		}
+	}
+
+	/**
+	 * Comentario aprovado, recusado ou apagado: refaz a pagina do post.
+	 *
+	 * @param string     $new_status Situacao nova.
+	 * @param string     $old_status Situacao antiga.
+	 * @param WP_Comment $comment    Comentario.
+	 */
+	public static function purge_on_comment_status( $new_status, $old_status, $comment ) {
+		if ( $new_status !== $old_status && ! empty( $comment->comment_post_ID ) ) {
+			self::purge_current_link( (int) $comment->comment_post_ID );
+		}
 	}
 
 	/**
