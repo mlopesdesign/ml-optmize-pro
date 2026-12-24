@@ -106,11 +106,15 @@ class ML_Optimize_Pro_Assets {
 	 * @return string
 	 */
 	public static function process_html( $html ) {
+		// Página com um bloco muito grande passava do limite padrão de busca do PHP.
+		$limit = ini_get( 'pcre.backtrack_limit' );
+		@ini_set( 'pcre.backtrack_limit', '50000000' );
 		$html = self::process_css( $html );
 		$html = self::process_js( $html );
 		if ( ML_Optimize_Pro_Settings::is_on( 'minify_html' ) ) {
 			$html = self::minify_html( $html );
 		}
+		@ini_set( 'pcre.backtrack_limit', (string) $limit );
 		return $html;
 	}
 
@@ -227,13 +231,14 @@ class ML_Optimize_Pro_Assets {
 	 */
 	private static function read_css( $item, $minify ) {
 		$css = file_get_contents( $item['file'] );
-		if ( ! is_string( $css ) ) {
+		// image-set("a.png" 1x) aceita endereço sem url(): esse arquivo fica como está.
+		if ( ! is_string( $css ) || preg_match( '~image-set\([^;{}]*?[(,\s]["\'](?!https?:|/|data:)~i', $css ) ) {
 			return null;
 		}
 		$css  = preg_replace( '/^\xEF\xBB\xBF/', '', $css );
 		$base = $item['base'];
 		$css  = preg_replace_callback(
-			'~/\*.*?\*/|(@import\s+)(["\'])(.*?)\2|url\(\s*(["\']?)(.*?)\4\s*\)|"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'~is',
+			'~/\*.*?\*/|(@import\s+)(["\'])(.*?)\2|url\(\s*(["\']?)(.*?)\4\s*\)|"(?:[^"\\\\\n]++|\\\\.)*+"|\'(?:[^\'\\\\\n]++|\\\\.)*+\'|\\\\.~is',
 			static function ( $m ) use ( $base ) {
 				if ( ! empty( $m[1] ) ) {
 					return $m[1] . $m[2] . self::absolute( $m[3], $base ) . $m[2];
@@ -327,6 +332,7 @@ class ML_Optimize_Pro_Assets {
 				foreach ( $run as $item ) {
 					$js = file_get_contents( $item['file'] );
 					// "use strict" no começo de um arquivo passaria a valer para todos os outros.
+					$js = is_string( $js ) ? preg_replace( '/^\xEF\xBB\xBF/', '', $js ) : null;
 					if ( ! is_string( $js ) || preg_match( '~^(?:\s|/\*.*?\*/|//[^\n]*\n)*+["\']use strict["\']~s', $js ) ) {
 						return null;
 					}
@@ -376,6 +382,9 @@ class ML_Optimize_Pro_Assets {
 	 * @return string|null
 	 */
 	private static function local_file( $url, $ext ) {
+		if ( false !== strpos( rawurldecode( $url ), "\0" ) ) {
+			return null;
+		}
 		$clean = preg_replace( array( '/[?\#].*$/s', '#^https?:#i' ), '', $url );
 		if ( 0 === strpos( $clean, '/' ) && 0 !== strpos( $clean, '//' ) ) {
 			$clean = '//' . wp_parse_url( home_url(), PHP_URL_HOST ) . $clean;
@@ -432,16 +441,19 @@ class ML_Optimize_Pro_Assets {
 				return null;
 			}
 			@chmod( $file, 0644 );
+		} elseif ( filemtime( $file ) < time() - 7 * DAY_IN_SECONDS ) {
+			@touch( $file );
 		}
 		return content_url( 'cache/' . self::PUBLIC_DIR . '/' . $name );
 	}
 
 	/**
-	 * Apaga os arquivos gerados. Chamar sempre junto com a limpeza das páginas guardadas.
+	 * Apaga os arquivos gerados que ninguém usa há 30 dias. Os recentes ficam: outro cache (servidor
+	 * ou CDN) pode ter guardado uma página que aponta para eles.
 	 */
 	public static function purge_files() {
 		foreach ( (array) glob( WP_CONTENT_DIR . '/cache/' . self::PUBLIC_DIR . '/*' ) as $file ) {
-			if ( is_file( $file ) ) {
+			if ( is_file( $file ) && filemtime( $file ) < time() - 30 * DAY_IN_SECONDS ) {
 				@unlink( $file );
 			}
 		}
@@ -459,7 +471,7 @@ class ML_Optimize_Pro_Assets {
 		if ( ! is_string( $css ) ) {
 			return '';
 		}
-		$keep = '"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'|url\(\s*(?:"[^"]*"|\'[^\']*\'|[^)]*)\s*\)';
+		$keep = '\\\\[0-9a-f]{1,6}\s?|\\\\.|"(?:[^"\\\\\n]++|\\\\.)*+"|\'(?:[^\'\\\\\n]++|\\\\.)*+\'|url\(\s*(?:"[^"]*"|\'[^\']*\'|[^)]*)\s*\)';
 		$out  = preg_replace_callback(
 			'~(' . $keep . ')|(?<=[\s{};,/]|^)/\*.*?\*/|/\*.*?\*/(?=[\s{};,]|$)|(/\*.*?\*/)~is',
 			static function ( $m ) {
@@ -514,7 +526,7 @@ class ML_Optimize_Pro_Assets {
 			return '';
 		}
 		$out = preg_replace_callback(
-			'~<!--.*?-->|<(script|style|pre|textarea|code)\b.*?</\1\s*>|<(?:[^>"\']|"[^"]*"|\'[^\']*\')*+>|\s+~is',
+			'~<!--.*?-->|<(script|style|pre|textarea|code)\b.*?</\1\s*>|<[a-z/!?](?:=\s*"[^"]*"|=\s*\'[^\']*\'|=(?!\s*["\'])|[^<>=]++)*+>|\s+~is',
 			static function ( $m ) {
 				$piece = $m[0];
 				if ( 0 === strpos( $piece, '<!--' ) ) {
