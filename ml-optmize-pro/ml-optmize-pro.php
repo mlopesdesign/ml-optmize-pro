@@ -3,7 +3,7 @@
  * Plugin Name:       ML Optimize Pro
  * Plugin URI:        https://mlopesdesign.com.br/plugins/ml-optmize-pro
  * Description:       Pacote premium de velocidade para WordPress: cache de página e do navegador, CSS e JavaScript mais leves, carregamento adiado, fontes no próprio site, limpeza do banco, CDN e nota de desempenho.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Tested up to:      6.8
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ML_OPTIMIZE_PRO_VERSION',  '1.2.0' );
+define( 'ML_OPTIMIZE_PRO_VERSION',  '1.2.1' );
 define( 'ML_OPTIMIZE_PRO_FILE',     __FILE__ );
 define( 'ML_OPTIMIZE_PRO_PATH',     plugin_dir_path( __FILE__ ) );
 define( 'ML_OPTIMIZE_PRO_URL',      plugin_dir_url( __FILE__ ) );

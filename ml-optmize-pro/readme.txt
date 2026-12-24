@@ -4,7 +4,7 @@ Tags: performance, cache, optimization, core web vitals, speed, lazy load, cdn, 
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -139,6 +139,19 @@ Em ML Optimize Pro > Modulos, desligue o switch. Todas as otimizacoes sao granul
 6. Database cleanup
 
 == Changelog ==
+
+= 1.2.1 =
+* Corrigido (crítico): "Reduzir HTML" apagava os scripts e os estilos da página. Agora só tira comentários e espaços repetidos do texto; script, estilo, pre, textarea e code passam intactos.
+* Corrigido (crítico): "Reduzir CSS" retirava os arquivos de CSS do site. Agora cada CSS é trocado por uma cópia menor, e só depois que a cópia existe. O CSS do tema não é tocado.
+* Corrigido: "Juntar CSS" e "Juntar JavaScript" gravavam em uma pasta sem acesso público e mudavam a ordem dos arquivos. Agora juntam só os vizinhos, no mesmo lugar.
+* Corrigido: "Adiar JavaScript" passa a respeitar a dependência entre os scripts (WordPress 6.3 ou mais novo).
+* Corrigido: "Desligar ícones do painel no site" derrubava o CSS dos plugins que usam esses ícones.
+* Corrigido: "Retirar a versão dos arquivos" junto com o cache do navegador fazia o visitante e o painel usarem CSS e JavaScript antigos depois de uma atualização.
+* Corrigido: "Esperar a primeira interação" perdia o endereço de alguns scripts e mudava a ordem deles. Agora todos voltam na mesma ordem.
+* "Reduzir JavaScript" fica guardado, mas sem efeito: alterar o código dos scripts podia quebrar o site.
+* Gerenciador de scripts: as regras por página e por tipo de conteúdo agora funcionam, com busca pelo título.
+* Salvar uma aba refaz o cache, para a mudança aparecer na hora.
+* Na atualização, as páginas guardadas são apagadas uma vez. Nenhuma configuração salva muda.
 
 = 1.2.0 =
 * Melhorias de segurança.

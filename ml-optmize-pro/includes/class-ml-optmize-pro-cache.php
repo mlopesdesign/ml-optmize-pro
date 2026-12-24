@@ -25,7 +25,7 @@ class ML_Optimize_Pro_Cache {
 	/**
 	 * Formato do cache. Mudou o formato, o que estava guardado e apagado uma unica vez.
 	 */
-	const CACHE_REV        = 2;
+	const CACHE_REV        = 3;
 	const CACHE_REV_OPTION = 'ml_optimize_pro_cache_rev';
 
 	/**
@@ -67,6 +67,10 @@ class ML_Optimize_Pro_Cache {
 			return;
 		}
 		self::purge_all();
+		// Arquivos juntados pelas versoes antigas, que ficavam em pasta fechada.
+		foreach ( array( 'css', 'js' ) as $sub ) {
+			self::rmdir_recursive( ML_OPTIMIZE_PRO_CACHE_DIR . $sub . '/' );
+		}
 		if ( glob( ML_OPTIMIZE_PRO_CACHE_DIR . 'pages/*/*' . self::CACHE_FILE_EXT ) ) {
 			set_transient( 'ml_optimize_pro_cache_rev_retry', 1, HOUR_IN_SECONDS );
 			return;
@@ -344,7 +348,7 @@ class ML_Optimize_Pro_Cache {
 		$host   = wp_parse_url( home_url(), PHP_URL_HOST );
 		$device = ( ML_Optimize_Pro_Settings::is_on( 'cache_mobile' ) && wp_is_mobile() ) ? 'mobile' : 'desktop';
 		$full   = ( is_ssl() ? 'https://' : 'http://' ) . $asked . $uri;
-		return $host . '__' . $device . '__' . self::path_hash( $parts[0] ) . '__' . md5( $full ) . ( isset( $parts[1] ) && '' !== $parts[1] ? '__q' : '' );
+		return $host . '__' . $device . '__' . self::path_hash( $parts[0] ) . '__' . md5( self::CACHE_REV . $full ) . ( isset( $parts[1] ) && '' !== $parts[1] ? '__q' : '' );
 	}
 
 	/**
@@ -375,11 +379,10 @@ class ML_Optimize_Pro_Cache {
 	 * @return int Quantos arquivos removidos.
 	 */
 	public static function purge_all() {
-		$dir = ML_OPTIMIZE_PRO_CACHE_DIR . 'pages/';
-		if ( ! is_dir( $dir ) ) {
-			return 0;
-		}
-		return self::rmdir_recursive( $dir );
+		$dir   = ML_OPTIMIZE_PRO_CACHE_DIR . 'pages/';
+		$count = is_dir( $dir ) ? self::rmdir_recursive( $dir ) : 0;
+		ML_Optimize_Pro_Assets::purge_files();
+		return $count;
 	}
 
 	/**

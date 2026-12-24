@@ -1,13 +1,10 @@
 <?php
 /**
- * Assets — minify, combine, inline critical CSS, output buffer.
+ * Assets — reduz e junta HTML, CSS e JavaScript no HTML final.
  *
- * Estrategia:
- * - Captura o HTML final no shutdown via ob_start
- * - Parseia <link rel="stylesheet"> e <script src> inline
- * - Aplica minify via regex (sem lib externa)
- * - Opcionalmente combina CSS em 1 arquivo
- * - Opcionalmente inline small CSS
+ * Regra única: a página nunca perde nada. Um arquivo só é trocado depois que o substituto existe
+ * no disco com conteúdo; em qualquer dúvida, a tag original fica como estava. Arquivos do tema
+ * nunca são trocados.
  *
  * @package MLOptimizePro
  */
@@ -18,9 +15,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class ML_Optimize_Pro_Assets {
 
-	const CACHE_DIR = 'ml-optmize-pro';
-	const CSS_DIR   = 'css';
-	const JS_DIR    = 'js';
+	/**
+	 * Pasta pública dos arquivos gerados. Fica fora da pasta das páginas guardadas, que é
+	 * fechada para acesso direto.
+	 */
+	const PUBLIC_DIR = 'ml-optmize-pro-arquivos';
+
+	/**
+	 * Muda quando a forma de gerar os arquivos muda.
+	 */
+	const BUILD = 1;
 
 	/**
 	 * Registra hooks.
@@ -50,7 +54,6 @@ class ML_Optimize_Pro_Assets {
 	public static function should_process() {
 		$any_on = ML_Optimize_Pro_Settings::is_on( 'minify_html' )
 			|| ML_Optimize_Pro_Settings::is_on( 'minify_css' )
-			|| ML_Optimize_Pro_Settings::is_on( 'minify_js' )
 			|| ML_Optimize_Pro_Settings::is_on( 'combine_css' )
 			|| ML_Optimize_Pro_Settings::is_on( 'combine_js' );
 		if ( ! $any_on ) {
@@ -73,7 +76,7 @@ class ML_Optimize_Pro_Assets {
 		}
 		// Bypass se a request tem Accept que nao inclui HTML.
 		$accept = isset( $_SERVER['HTTP_ACCEPT'] ) ? (string) $_SERVER['HTTP_ACCEPT'] : '';
-		if ( $accept && false === strpos( $accept, 'text/html' ) ) {
+		if ( $accept && false === strpos( $accept, 'text/html' ) && false === strpos( $accept, '*/*' ) ) {
 			return false;
 		}
 		return true;
@@ -86,15 +89,14 @@ class ML_Optimize_Pro_Assets {
 	 * @return string
 	 */
 	public static function on_buffer_end( $html ) {
-		if ( ! is_string( $html ) || strlen( $html ) < 100 ) {
+		if ( ! is_string( $html ) || strlen( $html ) < 100 || false === stripos( $html, '<html' ) ) {
 			return $html;
 		}
 		// So processa 200.
 		if ( function_exists( 'http_response_code' ) && 200 !== http_response_code() ) {
 			return $html;
 		}
-		$html = self::process_html( $html );
-		return $html;
+		return self::process_html( $html );
 	}
 
 	/**
@@ -104,165 +106,363 @@ class ML_Optimize_Pro_Assets {
 	 * @return string
 	 */
 	public static function process_html( $html ) {
+		// Página com um bloco muito grande passava do limite padrão de busca do PHP.
+		$limit = ini_get( 'pcre.backtrack_limit' );
+		@ini_set( 'pcre.backtrack_limit', '50000000' );
 		$html = self::process_css( $html );
 		$html = self::process_js( $html );
 		if ( ML_Optimize_Pro_Settings::is_on( 'minify_html' ) ) {
 			$html = self::minify_html( $html );
 		}
+		@ini_set( 'pcre.backtrack_limit', (string) $limit );
 		return $html;
 	}
 
 	/**
-	 * Processa CSS no HTML.
+	 * Separa as tags que interessam, mantendo a ordem. Posições ímpares são tags.
+	 *
+	 * @param string $html HTML.
+	 * @return array|null
+	 */
+	private static function split_tags( $html ) {
+		$parts = preg_split( '#(<!--.*?-->|<script\b.*?</script\s*>|<style\b.*?</style\s*>|<noscript\b.*?</noscript\s*>|<template\b.*?</template\s*>|<link\b[^>]*>)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		return is_array( $parts ) && count( $parts ) > 1 ? $parts : null;
+	}
+
+	/**
+	 * Processa CSS no HTML: troca cada arquivo pela versão reduzida e, se pedido, junta vizinhos.
 	 *
 	 * @param string $html HTML.
 	 * @return string
 	 */
 	public static function process_css( $html ) {
-		if ( ! ML_Optimize_Pro_Settings::is_on( 'minify_css' ) && ! ML_Optimize_Pro_Settings::is_on( 'combine_css' ) ) {
-			return $html;
-		}
-		$minify = ML_Optimize_Pro_Settings::is_on( 'minify_css' );
+		$minify  = ML_Optimize_Pro_Settings::is_on( 'minify_css' );
 		$combine = ML_Optimize_Pro_Settings::is_on( 'combine_css' );
-		// Encontra todos os <link rel="stylesheet" href="...">.
-		$pattern = '/<link\s+[^>]*rel=["\']stylesheet["\'][^>]*>/i';
-		if ( ! preg_match_all( $pattern, $html, $matches, PREG_SET_ORDER ) ) {
+		if ( ! $minify && ! $combine ) {
 			return $html;
 		}
-		$to_remove = array();
-		$combined  = '';
-		$urls      = array();
-		$inline_keys = array();
-		foreach ( $matches as $tag ) {
-			$link = $tag[0];
-			// Ignora se tem disabled, media="print", data-no-optimize.
-			if ( false !== stripos( $link, 'data-no-optimize' ) || false !== stripos( $link, 'media="print' ) || false !== stripos( $link, 'rel="preload' ) ) {
-				continue;
-			}
-			if ( ! preg_match( '/href=["\']([^"\']+)["\']/i', $link, $href ) ) {
-				continue;
-			}
-			$url = $href[1];
-			// So recursos locais (mesmo host).
-			if ( ! self::is_local_url( $url ) ) {
-				continue;
-			}
-			$to_remove[] = $link;
-			if ( $combine ) {
-				$urls[] = $url;
-			}
-		}
-		if ( empty( $to_remove ) ) {
+		$parts = self::split_tags( $html );
+		if ( ! $parts ) {
 			return $html;
 		}
-		// Remove os links originais.
-		$html = str_replace( $to_remove, '', $html );
-		// Combine.
-		if ( $combine && ! empty( $urls ) ) {
-			$hash = md5( implode( '|', $urls ) );
-			$cache = WP_CONTENT_DIR . '/cache/' . self::CACHE_DIR . '/' . self::CSS_DIR . '/' . $hash . '.css';
-			if ( ! file_exists( $cache ) ) {
-				$body = self::fetch_and_combine( $urls, 'css' );
-				@wp_mkdir_p( dirname( $cache ) );
-				@file_put_contents( $cache, $body );
+		$runs = array();
+		$run  = array();
+		for ( $i = 1, $n = count( $parts ); $i < $n; $i += 2 ) {
+			$tag = $parts[ $i ];
+			if ( 0 === stripos( $tag, '<link' ) ) {
+				if ( ! preg_match( '/\srel\s*=\s*["\']?[^"\'>]*\bstylesheet\b/i', $tag ) ) {
+					continue;
+				}
+				$item = self::css_item( $tag );
+				if ( $item ) {
+					$run[ $i ] = $item;
+					continue;
+				}
+			} elseif ( 0 !== stripos( $tag, '<style' ) ) {
+				continue;
 			}
-			$combined_url = WP_CONTENT_URL . '/cache/' . self::CACHE_DIR . '/' . self::CSS_DIR . '/' . $hash . '.css';
-			$combined_tag = '<link rel="stylesheet" id="ml-optpro-combined-' . esc_attr( $hash ) . '" href="' . esc_url( $combined_url ) . '" media="all" data-no-optimize="1" />';
-			// Insere no <head>, logo apos <head>.
-			$html = preg_replace( '/(<head[^>]*>)/i', '$1' . $combined_tag, $html, 1 );
-		} elseif ( $minify ) {
-			// Sem combine mas com minify: nao tem como minificar arquivos externos via buffer
-			// (isso eh trabalho do Cache + Cloudflare). Mantemos no-op.
+			// Outro estilo no meio: a ordem entre eles decide o visual, então o grupo acaba aqui.
+			$runs[] = $run;
+			$run    = array();
 		}
-		return $html;
+		$runs[] = $run;
+		foreach ( $runs as $run ) {
+			if ( $combine && count( $run ) > 1 ) {
+				$url = self::combine_css_run( $run, $minify );
+				if ( $url ) {
+					$first = key( $run );
+					foreach ( $run as $i => $item ) {
+						$parts[ $i ] = $i === $first ? '<link rel="stylesheet" id="ml-optpro-css-' . $first . '" href="' . esc_url( $url ) . '" media="all" data-no-optimize="1" />' : '';
+					}
+					continue;
+				}
+			}
+			if ( ! $minify ) {
+				continue;
+			}
+			foreach ( $run as $i => $item ) {
+				if ( preg_match( '/[.-]min\.css$/i', $item['file'] ) ) {
+					continue;
+				}
+				$url = self::build( 'css', array( $item ), 'min', static function () use ( $item ) {
+					return self::read_css( $item, true );
+				} );
+				if ( $url ) {
+					$parts[ $i ] = str_replace( $item['raw_href'], esc_url( $url ), $parts[ $i ] );
+				}
+			}
+		}
+		return implode( '', $parts );
 	}
 
 	/**
-	 * Processa JS no HTML.
+	 * Lê uma tag de CSS. Nulo = não mexer nela.
+	 *
+	 * @param string $tag Tag.
+	 * @return array|null
+	 */
+	private static function css_item( $tag ) {
+		if ( ! preg_match( '/\srel\s*=\s*(["\']?)stylesheet\1[\s\/>]/i', $tag ) || preg_match( '/data-no-optimize|\s(?:integrity|disabled|onload|title)\b/i', $tag ) ) {
+			return null;
+		}
+		if ( ! preg_match( '/\shref\s*=\s*(["\'])(.*?)\1/is', $tag, $href ) ) {
+			return null;
+		}
+		$url  = trim( wp_specialchars_decode( $href[2], ENT_QUOTES ) );
+		$file = self::local_file( $url, 'css' );
+		if ( ! $file ) {
+			return null;
+		}
+		$media = preg_match( '/\smedia\s*=\s*(["\'])(.*?)\1/is', $tag, $m ) ? trim( wp_specialchars_decode( $m[2], ENT_QUOTES ) ) : 'all';
+		return array(
+			'raw_href' => $href[2],
+			'file'     => $file,
+			'base'     => preg_replace( '#[^/]*$#', '', preg_replace( '/[?\#].*$/s', '', $url ) ),
+			'media'    => '' === $media ? 'all' : $media,
+		);
+	}
+
+	/**
+	 * Lê um CSS com os endereços internos completos (o arquivo gerado mora em outra pasta).
+	 *
+	 * @param array $item   Item de css_item.
+	 * @param bool  $minify Reduzir.
+	 * @return string|null
+	 */
+	private static function read_css( $item, $minify ) {
+		$css = file_get_contents( $item['file'] );
+		// image-set("a.png" 1x) aceita endereço sem url(): esse arquivo fica como está.
+		if ( ! is_string( $css ) || preg_match( '~image-set\((?:[^;{}]*?[(,\s])?["\'](?!https?:|/|data:)~i', $css ) ) {
+			return null;
+		}
+		$css  = preg_replace( '/^\xEF\xBB\xBF/', '', $css );
+		$base = $item['base'];
+		$css  = preg_replace_callback(
+			'~/\*.*?\*/|(@import\s+)(["\'])(.*?)\2|url\(\s*(["\']?)(.*?)\4\s*\)|"(?:[^"\\\\\n]++|\\\\.)*+"|\'(?:[^\'\\\\\n]++|\\\\.)*+\'|\\\\.~is',
+			static function ( $m ) use ( $base ) {
+				if ( ! empty( $m[1] ) ) {
+					return $m[1] . $m[2] . self::absolute( $m[3], $base ) . $m[2];
+				}
+				if ( isset( $m[5] ) && '' !== $m[5] ) {
+					$url = self::absolute( $m[5], $base );
+					return $url === $m[5] ? $m[0] : 'url(' . $m[4] . $url . $m[4] . ')';
+				}
+				return $m[0];
+			},
+			$css
+		);
+		if ( ! is_string( $css ) ) {
+			return null;
+		}
+		return $minify ? self::minify_css( $css ) : $css;
+	}
+
+	/**
+	 * Completa um endereço relativo.
+	 *
+	 * @param string $url  Endereço.
+	 * @param string $base Pasta do arquivo original.
+	 * @return string
+	 */
+	private static function absolute( $url, $base ) {
+		return preg_match( '~^(?:[a-z][a-z0-9+.-]*:|/|\#|$)~i', trim( $url ) ) ? $url : $base . trim( $url );
+	}
+
+	/**
+	 * Junta um grupo de CSS vizinhos.
+	 *
+	 * @param array $run    Itens.
+	 * @param bool  $minify Reduzir.
+	 * @return string|null Endereço ou nulo se não der para juntar.
+	 */
+	private static function combine_css_run( $run, $minify ) {
+		return self::build( 'css', $run, 'junto' . (int) $minify, static function () use ( $run, $minify ) {
+			$out = '';
+			foreach ( $run as $item ) {
+				$css = self::read_css( $item, $minify );
+				// @import e @charset só valem no começo do arquivo: esse grupo fica separado.
+				if ( null === $css || preg_match( '/@(?:import|charset|namespace)\b/i', $css ) ) {
+					return null;
+				}
+				$out .= 'all' === strtolower( $item['media'] ) ? $css . "\n" : '@media ' . $item['media'] . "{\n" . $css . "\n}\n";
+			}
+			return $out;
+		} );
+	}
+
+	/**
+	 * Processa JS no HTML: junta só scripts vizinhos, no mesmo lugar e na mesma ordem.
 	 *
 	 * @param string $html HTML.
 	 * @return string
 	 */
 	public static function process_js( $html ) {
-		if ( ! ML_Optimize_Pro_Settings::is_on( 'minify_js' ) && ! ML_Optimize_Pro_Settings::is_on( 'combine_js' ) ) {
+		if ( ! ML_Optimize_Pro_Settings::is_on( 'combine_js' ) ) {
 			return $html;
 		}
-		$combine = ML_Optimize_Pro_Settings::is_on( 'combine_js' );
-		// Combinar JS eh arriscado (defer / async). Apenas se usuario ligou.
-		if ( ! $combine ) {
+		$parts = self::split_tags( $html );
+		if ( ! $parts ) {
 			return $html;
 		}
-		$pattern = '/<script\s+[^>]*src=["\']([^"\']+)["\'][^>]*><\/script>/i';
-		if ( ! preg_match_all( $pattern, $html, $matches, PREG_SET_ORDER ) ) {
-			return $html;
-		}
-		$to_remove = array();
-		$urls      = array();
-		foreach ( $matches as $tag ) {
-			$full = $tag[0];
-			$url  = $tag[1];
-			if ( false !== stripos( $full, 'data-no-optimize' ) ) {
+		$runs = array();
+		$run  = array();
+		$mode = null;
+		for ( $i = 1, $n = count( $parts ); $i < $n; $i += 2 ) {
+			$tag = $parts[ $i ];
+			if ( 0 !== stripos( $tag, '<script' ) ) {
 				continue;
 			}
-			if ( ! self::is_local_url( $url ) ) {
+			$item = self::js_item( $tag );
+			if ( ! $item || ( $run && $item['defer'] !== $mode ) ) {
+				$runs[] = $run;
+				$run    = array();
+			}
+			if ( $item ) {
+				$run[ $i ] = $item;
+				$mode      = $item['defer'];
+			}
+		}
+		$runs[] = $run;
+		foreach ( $runs as $run ) {
+			if ( count( $run ) < 2 ) {
 				continue;
 			}
-			// Pula scripts com type=module, defer/async, json, ld+json.
-			if ( preg_match( '/type=["\']module["\']/i', $full ) ) {
+			$url = self::build( 'js', $run, 'junto', static function () use ( $run ) {
+				$out = '';
+				foreach ( $run as $item ) {
+					$js = file_get_contents( $item['file'] );
+					// "use strict" no começo de um arquivo passaria a valer para todos os outros.
+					$js = is_string( $js ) ? preg_replace( '/^\xEF\xBB\xBF/', '', $js ) : null;
+					if ( ! is_string( $js ) || preg_match( '~^(?:\s|/\*.*?\*/|//[^\n]*\n)*+["\']use strict["\']~s', $js ) ) {
+						return null;
+					}
+					$out .= $js . "\n;\n";
+				}
+				return $out;
+			} );
+			if ( ! $url ) {
 				continue;
 			}
-			if ( false !== stripos( $full, 'application/ld+json' ) || false !== stripos( $full, 'application/json' ) ) {
-				continue;
+			$first = key( $run );
+			foreach ( $run as $i => $item ) {
+				$parts[ $i ] = $i === $first ? '<script id="ml-optpro-js-' . $first . '" src="' . esc_url( $url ) . '"' . ( $item['defer'] ? ' defer' : '' ) . ' data-no-optimize="1"></script>' : '';
 			}
-			$to_remove[] = $full;
-			$urls[]      = $url;
 		}
-		if ( empty( $to_remove ) ) {
-			return $html;
-		}
-		$html = str_replace( $to_remove, '', $html );
-		$hash  = md5( implode( '|', $urls ) );
-		$cache = WP_CONTENT_DIR . '/cache/' . self::CACHE_DIR . '/' . self::JS_DIR . '/' . $hash . '.js';
-		if ( ! file_exists( $cache ) ) {
-			$body = self::fetch_and_combine( $urls, 'js' );
-			@wp_mkdir_p( dirname( $cache ) );
-			@file_put_contents( $cache, $body );
-		}
-		$combined_url = WP_CONTENT_URL . '/cache/' . self::CACHE_DIR . '/' . self::JS_DIR . '/' . $hash . '.js';
-		$combined_tag = '<script id="ml-optpro-combined-' . esc_attr( $hash ) . '" src="' . esc_url( $combined_url ) . '" defer data-no-optimize="1"></script>';
-		$html = preg_replace( '/(<\/head>)/i', $combined_tag . '$1', $html, 1 );
-		return $html;
+		return implode( '', $parts );
 	}
 
 	/**
-	 * Faz fetch e combina arquivos CSS/JS.
+	 * Lê uma tag de script. Nulo = não mexer nela.
 	 *
-	 * @param array  $urls URLs.
-	 * @param string $type css|js.
-	 * @return string
+	 * @param string $tag Tag.
+	 * @return array|null
 	 */
-	private static function fetch_and_combine( $urls, $type ) {
-		$out = '';
-		foreach ( $urls as $url ) {
-			$abs = self::to_absolute_local_path( $url );
-			if ( $abs && file_exists( $abs ) ) {
-				$body = file_get_contents( $abs );
-				if ( false === $body ) {
-					continue;
-				}
-				if ( 'css' === $type ) {
-					$body = self::minify_css( $body );
-				} else {
-					$body = self::minify_js( $body );
-				}
-				$out .= "\n/* " . esc_html( basename( $abs ) ) . " */\n" . $body . "\n";
-			}
+	private static function js_item( $tag ) {
+		if ( ! preg_match( '#^<script\b([^>]*)>\s*</script\s*>$#i', $tag, $open ) || preg_match( '/data-no-optimize|\s(?:async|nomodule|integrity|crossorigin|onload)\b/i', $open[1] ) ) {
+			return null;
 		}
-		return $out;
+		if ( preg_match( '/\stype\s*=\s*["\']?([^"\'\s>]+)/i', $open[1], $type ) && 'text/javascript' !== strtolower( $type[1] ) ) {
+			return null;
+		}
+		if ( ! preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $open[1], $src ) ) {
+			return null;
+		}
+		$file = self::local_file( trim( wp_specialchars_decode( $src[2], ENT_QUOTES ) ), 'js' );
+		return $file ? array(
+			'file'  => $file,
+			'defer' => (bool) preg_match( '/\sdefer\b/i', $open[1] ),
+		) : null;
 	}
 
 	/**
-	 * Minify CSS.
+	 * Arquivo no disco de um endereço deste site. Nulo para arquivo externo, do tema ou inexistente.
+	 *
+	 * @param string $url Endereço.
+	 * @param string $ext Extensão esperada.
+	 * @return string|null
+	 */
+	private static function local_file( $url, $ext ) {
+		if ( false !== strpos( rawurldecode( $url ), "\0" ) ) {
+			return null;
+		}
+		$clean = preg_replace( array( '/[?\#].*$/s', '#^https?:#i' ), '', $url );
+		if ( 0 === strpos( $clean, '/' ) && 0 !== strpos( $clean, '//' ) ) {
+			$clean = '//' . wp_parse_url( home_url(), PHP_URL_HOST ) . $clean;
+		}
+		foreach ( array( get_stylesheet_directory_uri(), get_template_directory_uri(), get_theme_root_uri() ) as $theme ) {
+			if ( 0 === strpos( $clean, trailingslashit( preg_replace( '#^https?:#i', '', $theme ) ) ) ) {
+				return null;
+			}
+		}
+		$roots = array(
+			content_url( '/' )  => trailingslashit( WP_CONTENT_DIR ),
+			includes_url( '/' ) => ABSPATH . WPINC . '/',
+		);
+		foreach ( $roots as $root_url => $root_dir ) {
+			$root_url = preg_replace( '#^https?:#i', '', $root_url );
+			if ( 0 === strpos( $clean, $root_url ) ) {
+				$file = realpath( $root_dir . rawurldecode( substr( $clean, strlen( $root_url ) ) ) );
+				$real = realpath( $root_dir );
+				if ( $file && $real && 0 === strpos( $file, $real . DIRECTORY_SEPARATOR ) && strtolower( pathinfo( $file, PATHINFO_EXTENSION ) ) === $ext && is_readable( $file ) && filesize( $file ) > 0 ) {
+					return $file;
+				}
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Garante o arquivo gerado e devolve o endereço dele. Nulo = fica tudo como estava.
+	 *
+	 * @param string   $ext   css|js.
+	 * @param array    $items Itens de origem.
+	 * @param string   $kind  Forma de gerar.
+	 * @param callable $make  Devolve o conteúdo (ou nulo).
+	 * @return string|null
+	 */
+	private static function build( $ext, $items, $kind, $make ) {
+		$id = array( self::BUILD, $kind );
+		foreach ( $items as $item ) {
+			$id[] = $item['file'] . '|' . filemtime( $item['file'] ) . '|' . filesize( $item['file'] ) . '|' . ( isset( $item['base'] ) ? $item['base'] . '|' . $item['media'] : '' );
+		}
+		$name = md5( implode( "\n", $id ) ) . '.' . $ext;
+		$dir  = WP_CONTENT_DIR . '/cache/' . self::PUBLIC_DIR . '/';
+		$file = $dir . $name;
+		if ( ! is_file( $file ) || ! filesize( $file ) ) {
+			$body = call_user_func( $make );
+			if ( ! is_string( $body ) || '' === trim( $body ) || ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) ) {
+				return null;
+			}
+			// Grava ao lado e troca o nome: ninguém recebe arquivo pela metade.
+			$tmp = $file . '.' . uniqid( 'tmp', true );
+			if ( strlen( $body ) !== @file_put_contents( $tmp, $body ) || ! @rename( $tmp, $file ) ) {
+				@unlink( $tmp );
+				return null;
+			}
+			@chmod( $file, 0644 );
+		} elseif ( filemtime( $file ) < time() - 7 * DAY_IN_SECONDS ) {
+			@touch( $file );
+		}
+		return content_url( 'cache/' . self::PUBLIC_DIR . '/' . $name );
+	}
+
+	/**
+	 * Apaga os arquivos gerados que ninguém usa há 30 dias. Os recentes ficam: outro cache (servidor
+	 * ou CDN) pode ter guardado uma página que aponta para eles.
+	 */
+	public static function purge_files() {
+		foreach ( (array) glob( WP_CONTENT_DIR . '/cache/' . self::PUBLIC_DIR . '/*' ) as $file ) {
+			if ( is_file( $file ) && filemtime( $file ) < time() - 30 * DAY_IN_SECONDS ) {
+				@unlink( $file );
+			}
+		}
+	}
+
+	/**
+	 * Reduz CSS sem mudar o significado: tira comentários e espaços que não contam. Textos entre
+	 * aspas e url() ficam intactos. Espaços em volta de ":", "+", "-", ">" e "~" ficam, porque em
+	 * calc(), em seletores e em variáveis eles fazem diferença.
 	 *
 	 * @param string $css CSS.
 	 * @return string
@@ -271,42 +471,52 @@ class ML_Optimize_Pro_Assets {
 		if ( ! is_string( $css ) ) {
 			return '';
 		}
-		// Remove comentarios.
-		$css = preg_replace( '!/\*[^*]*\*+([^/][^*]*\*+)*/!', '', $css );
-		// Remove whitespace.
-		$css = preg_replace( '/\s+/', ' ', $css );
-		// Remove space around punctuation.
-		$css = preg_replace( '/\s*([{};:,>~+])\s*/', '$1', $css );
-		// Trim.
-		$css = trim( $css );
-		return $css;
+		$keep = '\\\\[0-9a-f]{1,6}\s?|\\\\.|"(?:[^"\\\\\n]++|\\\\.)*+"|\'(?:[^\'\\\\\n]++|\\\\.)*+\'|url\(\s*(?:"[^"]*"|\'[^\']*\'|[^)]*)\s*\)';
+		$out  = preg_replace_callback(
+			'~(' . $keep . ')|(?<=[\s{};,/]|^)/\*.*?\*/|/\*.*?\*/(?=[\s{};,]|$)|(/\*.*?\*/)~is',
+			static function ( $m ) {
+				if ( ! empty( $m[1] ) ) {
+					return $m[1];
+				}
+				// Comentário colado entre dois nomes separa um do outro: fica, vazio.
+				return isset( $m[2] ) ? '/**/' : ' ';
+			},
+			$css
+		);
+		if ( ! is_string( $out ) ) {
+			return $css;
+		}
+		$out = preg_replace_callback(
+			'~(' . $keep . ')|\s*([{};,])\s*|:\s+(?=[;}])|\s+~is',
+			static function ( $m ) {
+				if ( ! empty( $m[1] ) ) {
+					return $m[1];
+				}
+				// Variável vazia (--x: ;) precisa do espaço.
+				if ( ':' === $m[0][0] ) {
+					return ': ';
+				}
+				return isset( $m[2] ) && '' !== $m[2] ? $m[2] : ' ';
+			},
+			$out
+		);
+		return is_string( $out ) && '' !== trim( $out ) ? trim( $out ) : $css;
 	}
 
 	/**
-	 * Minify JS (regex leve, nao seguro para 100% dos codigos).
+	 * Mantido por compatibilidade: devolve o código como veio. Reduzir JavaScript por troca de texto
+	 * muda o programa.
 	 *
 	 * @param string $js JS.
 	 * @return string
 	 */
 	public static function minify_js( $js ) {
-		if ( ! is_string( $js ) ) {
-			return '';
-		}
-		// Remove comentarios de linha.
-		$js = preg_replace( '#(?<!:)//[^\r\n]*#', '', $js );
-		// Remove comentarios de bloco.
-		$js = preg_replace( '#/\*[\s\S]*?\*/#', '', $js );
-		// Remove whitespace entre tokens.
-		$js = preg_replace( '/\s+/', ' ', $js );
-		// Remove space around operators e pontuacao.
-		$js = preg_replace( '/\s*([{};:,()=<>!+\-*\/&|?])\s*/', '$1', $js );
-		// Remove ponto-e-virgula antes de }.
-		$js = preg_replace( '/;}/', '}', $js );
-		return trim( $js );
+		return is_string( $js ) ? $js : '';
 	}
 
 	/**
-	 * Minify HTML (preserva pre, textarea, script, style).
+	 * Reduz HTML: tira comentários e troca sequências de espaço por um só, apenas no texto. Tags,
+	 * script, style, pre, textarea e code passam intactos.
 	 *
 	 * @param string $html HTML.
 	 * @return string
@@ -315,70 +525,18 @@ class ML_Optimize_Pro_Assets {
 		if ( ! is_string( $html ) ) {
 			return '';
 		}
-		// Preserva blocos criticos.
-		$preserved = array();
-		$idx = 0;
-		$html = preg_replace_callback( '#<(pre|textarea|script|style)[^>]*>.*?</\1>#is', function( $m ) use ( &$preserved, &$idx ) {
-			$key = '<!--PRESERVED_' . $idx . '-->';
-			$preserved[ $key ] = $m[0];
-			$idx++;
-			return $key;
-		}, $html );
-		// Remove comentarios HTML.
-		$html = preg_replace( '/<!--(?!\s*(?:\[if [^\]]+\]|<!|>))(?:(?!-->).)*-->/s', '', $html );
-		// Colapsa whitespace entre tags.
-		$html = preg_replace( '/>\s+</', '><', $html );
-		// Colapsa multiplos whitespace em 1.
-		$html = preg_replace( '/\s+/', ' ', $html );
-		// Restaura preservados.
-		foreach ( $preserved as $key => $value ) {
-			$html = str_replace( $key, $value, $html );
-		}
-		return $html;
-	}
-
-	/**
-	 * Verifica se URL e local (mesmo host).
-	 *
-	 * @param string $url URL.
-	 * @return bool
-	 */
-	private static function is_local_url( $url ) {
-		if ( ! is_string( $url ) || '' === $url ) {
-			return false;
-		}
-		if ( 0 === strpos( $url, '//' ) ) {
-			$url = ( is_ssl() ? 'https:' : 'http:' ) . $url;
-		}
-		if ( 0 === strpos( $url, '/' ) ) {
-			return true;
-		}
-		$host = wp_parse_url( home_url(), PHP_URL_HOST );
-		$url_host = wp_parse_url( $url, PHP_URL_HOST );
-		return $host && $url_host && strtolower( $host ) === strtolower( $url_host );
-	}
-
-	/**
-	 * Converte URL absoluta local para path no filesystem.
-	 *
-	 * @param string $url URL.
-	 * @return string|null
-	 */
-	private static function to_absolute_local_path( $url ) {
-		$url = preg_replace( '/\?.*$/', '', $url );
-		if ( 0 === strpos( $url, '//' ) ) {
-			$url = ( is_ssl() ? 'https:' : 'http:' ) . $url;
-		}
-		$host = wp_parse_url( home_url(), PHP_URL_HOST );
-		$url_host = wp_parse_url( $url, PHP_URL_HOST );
-		if ( $url_host && strtolower( $url_host ) !== strtolower( $host ) ) {
-			return null;
-		}
-		$path = wp_parse_url( $url, PHP_URL_PATH );
-		if ( ! $path ) {
-			return null;
-		}
-		$abs = rtrim( ABSPATH, '/' ) . $path;
-		return $abs;
+		$out = preg_replace_callback(
+			'~<!--.*?-->|<(script|style|pre|textarea|code)\b.*?</\1\s*>|<[a-z/!?](?:=\s*"[^"]*"|=\s*\'[^\']*\'|=(?!\s*["\'])|[^<>=]++)*+>|\s+~is',
+			static function ( $m ) {
+				$piece = $m[0];
+				if ( 0 === strpos( $piece, '<!--' ) ) {
+					// Condicionais e comentários que outros programas leem ficam.
+					return preg_match( '~^<!--\s*(?:\[if|<!\[|!|/?ko\b|/?noptimize|/?noindex|/?googleo)|\[endif\]~i', $piece ) ? $piece : '';
+				}
+				return '<' === $piece[0] ? $piece : ' ';
+			},
+			$html
+		);
+		return is_string( $out ) && '' !== $out ? $out : $html;
 	}
 }

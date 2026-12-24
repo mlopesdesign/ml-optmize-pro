@@ -41,7 +41,9 @@ class ML_Optimize_Pro_Bloat_Remover {
 			add_filter( 'wp_headers', array( __CLASS__, 'remove_x_pingback' ) );
 		}
 		// Query strings.
-		if ( ML_Optimize_Pro_Settings::is_on( 'bloat_query_strings' ) ) {
+		// A versao no endereco e o que faz o navegador buscar o arquivo novo depois de uma atualizacao.
+		// Com arquivos guardados por muito tempo no navegador, ou no painel, ela tem de ficar.
+		if ( ML_Optimize_Pro_Settings::is_on( 'bloat_query_strings' ) && ! is_admin() && ! ML_Optimize_Pro_Settings::is_on( 'browser_cache_enabled' ) ) {
 			add_filter( 'script_loader_src', array( __CLASS__, 'remove_query_strings' ), 15 );
 			add_filter( 'style_loader_src', array( __CLASS__, 'remove_query_strings' ), 15 );
 		}
@@ -146,9 +148,11 @@ class ML_Optimize_Pro_Bloat_Remover {
 
 	/** Dashicons. */
 	public static function disable_dashicons() {
-		if ( ! is_user_logged_in() ) {
-			wp_deregister_style( 'dashicons' );
+		if ( is_user_logged_in() ) {
+			return;
 		}
+		// Tirar o registro derrubava junto o CSS de quem depende dele. Agora so sai da fila.
+		wp_dequeue_style( 'dashicons' );
 	}
 
 	/** jQuery Migrate. */

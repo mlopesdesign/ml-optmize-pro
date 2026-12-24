@@ -82,42 +82,54 @@ class ML_Optimize_Pro_Delay_JS {
 			return $html;
 		}
 		$exclusions = self::get_exclusions();
-		// Padrao: nao atrasa jquery nem scripts com id ml-optmize.
-		$default_excl = array( 'jquery', 'jquery-core', 'jquery-migrate', 'ml-optmize' );
-		$exclusions   = array_unique( array_merge( $default_excl, $exclusions ) );
-		// 1) Inline scripts: <script>...</script> sem src.
-		$html = preg_replace_callback( '#<script(?![^>]*\bsrc=)(?![^>]*type=["\']module["\'])(?![^>]*type=["\'](?:application/(?:ld\+json|json))["\'])([^>]*)>(.*?)</script>#is', function( $m ) use ( $exclusions ) {
-			$body = $m[2];
-			// Se marcado explicitamente para nao atrasar.
-			if ( false !== stripos( $m[1], 'data-no-delay' ) ) {
-				return $m[0];
+		$out        = preg_replace_callback(
+			'#<!--.*?-->|(' . ML_Optimize_Pro_Defer_JS::OPEN_TAG . ')(.*?)</script\s*>#is',
+			static function ( $m ) use ( $exclusions ) {
+				return empty( $m[1] ) || ! self::can_delay( $m[1], $m[2], $exclusions ) ? $m[0] : self::hold_tag( $m[1] ) . $m[2] . '</script>';
+			},
+			$html
+		);
+		return is_string( $out ) ? $out : $html;
+	}
+
+	/**
+	 * Este script pode esperar? Todos esperam juntos e voltam na mesma ordem; por isso so ficam de fora
+	 * os que nao dependem da ordem (async e modulo), o jQuery, o proprio carregador e as excecoes.
+	 *
+	 * @param string $open       Abertura da tag.
+	 * @param string $body       Conteudo.
+	 * @param array  $exclusions Excecoes escolhidas na tela.
+	 * @return bool
+	 */
+	private static function can_delay( $open, $body, $exclusions ) {
+		if ( preg_match( '/\stype\s*=\s*["\']?([^"\'\s>]*)/i', $open, $type ) && ! in_array( strtolower( $type[1] ), array( '', 'text/javascript', 'application/javascript' ), true ) ) {
+			return false;
+		}
+		if ( preg_match( '/data-no-delay|\s(?:async|nomodule)\b|\sid\s*=\s*["\'](?:jquery-core-js|jquery-migrate-js|' . preg_quote( self::LOADER_HANDLE, '/' ) . ')|\ssrc\s*=\s*["\']?[^"\'\s>]*\/jquery(?:-migrate)?(?:\.min)?\.js/i', $open ) ) {
+			return false;
+		}
+		// document.write depois da pagina pronta apagaria tudo.
+		if ( false !== stripos( $body, 'document.write' ) ) {
+			return false;
+		}
+		foreach ( $exclusions as $excl ) {
+			if ( false !== stripos( $open, $excl ) || false !== stripos( $body, $excl ) ) {
+				return false;
 			}
-			foreach ( $exclusions as $excl ) {
-				if ( false !== stripos( $body, $excl ) || false !== stripos( $m[1], $excl ) ) {
-					return $m[0];
-				}
-			}
-			$hash = md5( $body );
-			return '<script type="text/plain" class="ml-optmize-delay-script" data-ml-optmize-hash="' . esc_attr( $hash ) . '">' . $body . '</script>';
-		}, $html );
-		// 2) Scripts com src: troca src por data-original-src.
-		$html = preg_replace_callback( '#<script([^>]*)\bsrc=["\']([^"\']+)["\']([^>]*)></script>#i', function( $m ) use ( $exclusions ) {
-			$attrs  = $m[1] . $m[3];
-			$src    = $m[2];
-			// Se ja tem defer/async/type=module, mantem.
-			if ( false !== stripos( $attrs, ' async' ) || false !== stripos( $attrs, ' defer' ) || false !== stripos( $attrs, 'type="module"' ) || false !== stripos( $attrs, 'data-no-delay' ) ) {
-				return $m[0];
-			}
-			foreach ( $exclusions as $excl ) {
-				if ( false !== stripos( $src, $excl ) ) {
-					return $m[0];
-				}
-			}
-			$attrs = preg_replace( '/\s+src=/', ' data-ml-optmize-src=', $attrs, 1 );
-			$attrs = ' type="text/plain" class="ml-optmize-delay-script"' . $attrs;
-			return '<script' . $attrs . '></script>';
-		}, $html );
-		return $html;
+		}
+		return true;
+	}
+
+	/**
+	 * Marca a tag para esperar, guardando o endereco.
+	 *
+	 * @param string $open Abertura da tag.
+	 * @return string
+	 */
+	private static function hold_tag( $open ) {
+		$open = preg_replace( '/\stype\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $open, 1 );
+		$open = preg_replace( '/\ssrc(?=\s*=)/i', ' data-ml-optmize-src', $open, 1 );
+		return '<script type="text/plain" data-ml-optmize-delay' . substr( $open, 7 );
 	}
 
 	/**
@@ -139,39 +151,56 @@ class ML_Optimize_Pro_Delay_JS {
 	public static function loader_js() {
 		return <<<JS
 (function(){
-  if (typeof window === 'undefined') return;
   var events = ['mousemove','keydown','wheel','touchstart','touchmove','scroll','click'];
-  var restore = function(){
-    var scripts = document.querySelectorAll('script.ml-optmize-delay-script');
-    for (var i = 0; i < scripts.length; i++) {
-      var s = scripts[i];
-      if (s.dataset.mlOptmizeSrc) {
-        var ns = document.createElement('script');
-        var attrs = s.attributes;
-        for (var j = 0; j < attrs.length; j++) {
-          var a = attrs[j];
-          if (a.name.indexOf('ml-optmize-') !== -1) continue;
-          if (a.name === 'class') { ns.className = a.value.replace(/ml-optmize-delay-script/g,'').trim(); continue; }
-          if (a.name === 'type' && a.value === 'text/plain') continue;
-          try { ns.setAttribute(a.name, a.value); } catch(e){}
-        }
-        ns.src = s.dataset.mlOptmizeSrc;
-        s.parentNode.insertBefore(ns, s);
-        s.parentNode.removeChild(s);
-      } else {
-        var ns2 = document.createElement('script');
-        ns2.text = s.textContent;
-        s.parentNode.insertBefore(ns2, s);
-        s.parentNode.removeChild(s);
-      }
-    }
-    document.removeEventListener('DOMContentLoaded', restore);
+  var started = false;
+  function restore(){
+    if (started) return;
+    started = true;
     events.forEach(function(ev){ window.removeEventListener(ev, restore, { passive: true }); });
-  };
+    var all = [].slice.call(document.querySelectorAll('script[data-ml-optmize-delay]'));
+    // Mesma ordem do navegador: primeiro os normais, depois os de "defer".
+    var list = all.filter(function(s){ return !(s.hasAttribute('defer') && s.hasAttribute('data-ml-optmize-src')); })
+      .concat(all.filter(function(s){ return s.hasAttribute('defer') && s.hasAttribute('data-ml-optmize-src'); }));
+    // Quem ainda espera o aviso de "pagina pronta" recebe na hora certa, no fim da fila.
+    var late = [];
+    [[document, 'DOMContentLoaded'], [window, 'DOMContentLoaded'], [window, 'load']].forEach(function(x){
+      var add = x[0].addEventListener;
+      x[0].addEventListener = function(name, fn){
+        var passed = name === 'load' ? document.readyState === 'complete' : document.readyState !== 'loading';
+        if (name === x[1] && fn && passed) { late.push([x[0], name, fn]); return; }
+        return add.apply(this, arguments);
+      };
+    });
+    function next(){
+      var s = list.shift();
+      if (!s) {
+        late.splice(0).forEach(function(l){
+          try { typeof l[2] === 'function' ? l[2].call(l[0], new Event(l[1])) : l[2].handleEvent(new Event(l[1])); }
+          catch (e) { setTimeout(function(){ throw e; }); }
+        });
+        return;
+      }
+      var ns = document.createElement('script'), src = s.getAttribute('data-ml-optmize-src');
+      [].forEach.call(s.attributes, function(a){
+        if (a.name !== 'type' && a.name.indexOf('data-ml-optmize-') !== 0) ns.setAttribute(a.name, a.value);
+      });
+      if (s.nonce) ns.nonce = s.nonce;
+      if (src) {
+        ns.async = false;
+        ns.onload = ns.onerror = next;
+        ns.src = src;
+      } else {
+        ns.text = s.textContent;
+      }
+      s.parentNode.replaceChild(ns, s);
+      if (!src) next();
+    }
+    next();
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', restore);
   }
-  events.forEach(function(ev){ window.addEventListener(ev, restore, { passive: true, once: false }); });
+  events.forEach(function(ev){ window.addEventListener(ev, restore, { passive: true }); });
   setTimeout(restore, 4000);
 })();
 JS;
