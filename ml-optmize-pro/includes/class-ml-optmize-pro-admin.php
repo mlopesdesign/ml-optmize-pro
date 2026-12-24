@@ -395,8 +395,31 @@ class ML_Optimize_Pro_Admin {
 				wp_send_json_error( array( 'message' => __( 'Configurações salvas.', 'ml-optmize-pro' ) . ' ' . $result->get_error_message() ) );
 			}
 		}
-		ML_Optimize_Pro_Logs::add( 'admin', sprintf( 'Configurações salvas: %s.', $module ), 'info' );
+		ML_Optimize_Pro_Logs::add( 'admin', sprintf( 'Configurações salvas: %s.', self::module_name( $module ) ), 'info' );
 		wp_send_json_success();
+	}
+
+	/**
+	 * Nome da aba para os registros.
+	 *
+	 * @param string $module Chave do módulo.
+	 * @return string
+	 */
+	private static function module_name( $module ) {
+		$names = array(
+			'cache'          => 'Cache',
+			'files'          => 'CSS e JavaScript',
+			'lazy'           => 'Carregamento adiado',
+			'script_manager' => 'Gerenciador de scripts',
+			'bloat'          => 'Remover excessos',
+			'fonts'          => 'Fontes',
+			'preload'        => 'Pré-carregamento',
+			'database'       => 'Banco de dados',
+			'heartbeat'      => 'Heartbeat',
+			'cdn'            => 'CDN',
+			'speculation'    => 'Navegação antecipada',
+		);
+		return $names[ $module ] ?? $module;
 	}
 
 	/**

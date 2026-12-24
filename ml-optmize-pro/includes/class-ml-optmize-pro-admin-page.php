@@ -371,7 +371,7 @@ class ML_Optimize_Pro_Admin_Page {
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'Revisões e limpeza' ); ?>
-				<?php self::field_toggle( 'db_cleanup_enabled', 'Cuidar do banco', 'Ligado, aplica o limite de revisões ao lado. A limpeza não roda mais sozinha: ela só acontece quando você aperta "Limpar banco agora".' ); ?>
+				<?php self::field_toggle( 'db_cleanup_enabled', 'Cuidar do banco', 'Ligado, aplica o limite de revisões abaixo. A limpeza não roda mais sozinha: ela só acontece quando você aperta "Limpar banco agora".' ); ?>
 				<?php self::field_select( 'db_cleanup_schedule', 'Frequência (sem efeito: a limpeza agora é só pelo botão)', array( 'daily' => 'Diária', 'weekly' => 'Semanal' ) ); ?>
 				<?php self::field_text( 'db_revisions_limit', 'Limite de revisões por post', 'Padrão 5.', 'number' ); ?>
 			<?php self::module_close_card(); ?>

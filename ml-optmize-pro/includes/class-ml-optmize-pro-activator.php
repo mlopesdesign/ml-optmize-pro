@@ -152,7 +152,7 @@ class ML_Optimize_Pro_Activator {
 		$written  = self::write_mu_file( $mu_file, $contents );
 		if ( false === $written ) {
 			set_transient( 'ml_optimize_pro_mu_retry', 1, DAY_IN_SECONDS );
-			self::log_error( 'create_mu_loader_write', new Exception( 'Nao foi possivel escrever ' . $mu_file ) );
+			self::log_error( 'create_mu_loader_write', new Exception( 'Não foi possível gravar ' . $mu_file ) );
 			return false;
 		}
 		delete_transient( 'ml_optimize_pro_mu_retry' );

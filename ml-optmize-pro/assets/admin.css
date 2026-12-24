@@ -25,6 +25,8 @@
 .ml-optmize-pro-admin a { color: var(--mlopt-claro); }
 .ml-optmize-pro-admin a:hover { color: var(--mlopt-laranja); }
 .ml-optmize-pro-admin :focus-visible { outline: 2px solid var(--mlopt-laranja); outline-offset: 2px; box-shadow: none; }
+:is(.ml-optmize-pro-admin,.ml-optmize-pro-admin *) { scrollbar-color: rgba(242, 242, 242, .32) #1F1F1F; }
+html:has(> :is(.toplevel_page_ml-optmize-pro,.ml-optimize-pro_page_ml-optmize-pro-license)) { background: #1F1F1F; scrollbar-color: rgba(242, 242, 242, .32) #1F1F1F; }
 .ml-optmize-pro-admin code { background: var(--mlopt-fundo); color: var(--mlopt-claro); }
 
 /* Topo com o logo em duas linhas */
@@ -86,7 +88,7 @@
 .mlopt-stats li strong { color: var(--mlopt-branco); font-size: 20px; line-height: 1.25; }
 
 /* Registros */
-.mlopt-log-list { display: flex; flex-direction: column; max-height: 300px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-color: var(--mlopt-linha-forte) transparent; }
+.mlopt-log-list { display: flex; flex-direction: column; max-height: 300px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .mlopt-log-entry { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; padding: 10px 0 10px 12px; border-top: 1px solid var(--mlopt-linha); border-left: 3px solid var(--mlopt-linha-forte); font-size: 13px; }
 .mlopt-log-time { color: var(--mlopt-suave); white-space: nowrap; }
 .mlopt-log-module { color: var(--mlopt-branco); font-weight: 600; }
@@ -129,7 +131,7 @@
 /* Chave liga e desliga */
 .mlopt-field-toggle { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
 .mlopt-toggle { position: relative; display: block; width: 44px; height: 24px; }
-.ml-optmize-pro-admin .mlopt-toggle input { position: absolute; inset: 0; z-index: 1; width: 44px; height: 24px; min-width: 0; margin: 0; opacity: 0; cursor: pointer; }
+.ml-optmize-pro-admin .mlopt-toggle input { position: absolute; inset: 0; z-index: 1; width: 44px; height: 24px; min-width: 0; margin: 0; border-color: var(--mlopt-linha-forte); background: var(--mlopt-fundo); color: var(--mlopt-branco); opacity: 0; cursor: pointer; }
 .mlopt-toggle-slider { position: absolute; inset: 0; border: 1px solid var(--mlopt-linha-forte); border-radius: var(--mlopt-canto); background: var(--mlopt-fundo); transition: background .2s ease, border-color .2s ease; }
 .mlopt-toggle-slider::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 2px; background: var(--mlopt-suave); transition: transform .2s ease, background .2s ease; }
 .mlopt-toggle input:checked + .mlopt-toggle-slider { border-color: var(--mlopt-laranja); background: var(--mlopt-laranja); }
