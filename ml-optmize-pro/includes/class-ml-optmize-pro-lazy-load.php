@@ -94,7 +94,8 @@ class ML_Optimize_Pro_Lazy_Load {
 	 */
 	public static function lazy_images( $html ) {
 		$skip = (int) ML_Optimize_Pro_Settings::get( 'lazy_skip_first', 1 );
-		$excluded = (string) ML_Optimize_Pro_Settings::get( 'lazy_exclusions', '' );
+		// Um trecho por linha ou separado por vírgula.
+		$excluded = preg_split( '/[\r\n,]+\s*/', (string) ML_Optimize_Pro_Settings::get( 'lazy_exclusions', '' ), -1, PREG_SPLIT_NO_EMPTY );
 		// Estrategia: pega todos <img>, conta em ordem, primeiros N nao recebem lazy.
 		$counter = 0;
 		$html = preg_replace_callback( '#<img\b([^>]*?)/?>#i', function( $m ) use ( &$counter, $skip, $excluded ) {
@@ -109,8 +110,10 @@ class ML_Optimize_Pro_Lazy_Load {
 				return $m[0];
 			}
 			// Excluded.
-			if ( $excluded && preg_match( '#' . preg_quote( $excluded, '#' ) . '#i', $attrs ) ) {
-				return $m[0];
+			foreach ( $excluded as $part ) {
+				if ( '' !== trim( $part ) && false !== stripos( $attrs, trim( $part ) ) ) {
+					return $m[0];
+				}
 			}
 			// Skip first N.
 			if ( $counter <= $skip ) {

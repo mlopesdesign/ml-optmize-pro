@@ -179,7 +179,7 @@ class ML_Optimize_Pro_Bloat_Remover {
 
 	/** RSS Feeds. */
 	public static function disable_feeds() {
-		wp_die( __( 'Feeds desabilitados. Visite o site para ver o conteudo.', 'ml-optmize-pro' ), '', array( 'response' => 403 ) );
+		wp_die( __( 'Os feeds deste site estão desligados. Visite o site para ver o conteúdo.', 'ml-optmize-pro' ), '', array( 'response' => 403 ) );
 	}
 
 	/** REST users. */

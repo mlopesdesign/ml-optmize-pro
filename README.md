@@ -1,25 +1,10 @@
 # ML Optimize Pro
 
-Suite premium de otimização WordPress da **ML Lopes Design**.
+Pacote premium de velocidade para WordPress da **ML Lopes Design**: cache de página e do navegador, CSS e JavaScript mais leves, carregamento adiado, fontes no próprio site, limpeza do banco, CDN e nota de desempenho.
 
-Cache de página, minify CSS/JS, defer/delay JavaScript, remove unused CSS, lazy load, lazy render, Script Manager (estilo Perfmatters), Bloat Remover, self-host Google Fonts, preload de recursos, Speculation Rules, Database cleanup, Heartbeat control, CDN rewrite, Performance Hub com score CWV estimado e auto-update via GitHub.
+- Instalação: baixe o ZIP da [última versão](https://github.com/mlopesdesign/ml-optmize-pro-releases/releases/latest) e envie em Plugins > Adicionar plugin > Enviar plugin.
+- Atualização: pelo próprio painel do WordPress.
+- Requisitos: WordPress 6.0 e PHP 7.4 ou mais novos.
+- O que mudou em cada versão: `ml-optmize-pro/readme.txt`.
 
-## Versão atual: 1.0.2
-
-**Changelog resumido:**
-- **1.0.2** — Identidade visual ML aplicada (cor da marca verde escuro `#0d7a3a`, padrão `mlopt-`, sem glassmorphism)
-- **1.0.1** — Hotfix: `$this` em método estático (PHP 8.x fatal) na ativação
-- **1.0.0** — Lançamento inicial
-
-## Instalação
-
-Baixe o ZIP da [última release](https://github.com/mlopesdesign/ml-optmize-pro/releases/latest) e faça upload em `Plugins > Adicionar novo > Upload`.
-
-O plugin é premium e distribuído fora do WordPress.org. Auto-update via GitHub funciona nativamente — o painel WP mostra a notificação de update quando uma nova tag `v*` é publicada aqui.
-
-## Suporte
-
-- Site: [mlopesdesign.com.br](https://mlopesdesign.com.br)
-- Padrão visual: alinha com `ml-app-base-core` e `ml-catálogo-pro`
-- Versão PHP mínima: 7.4
-- Versão WP mínima: 6.0
+Gerar o ZIP: `powershell -File tools\gerar-zip.ps1` (usa o que está gravado no git).

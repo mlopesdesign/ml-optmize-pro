@@ -283,7 +283,7 @@ class ML_Optimize_Pro_Settings {
 	public static function import_json( $json ) {
 		$decoded = json_decode( $json, true );
 		if ( ! is_array( $decoded ) || ! isset( $decoded['settings'] ) || ! is_array( $decoded['settings'] ) ) {
-			return new WP_Error( 'ml_optimize_pro_import_invalid', __( 'JSON invalido.', 'ml-optmize-pro' ) );
+			return new WP_Error( 'ml_optimize_pro_import_invalid', __( 'O arquivo não é uma configuração válida deste plugin.', 'ml-optmize-pro' ) );
 		}
 		// Filtra apenas chaves conhecidas para evitar injecao.
 		$defaults = self::defaults();

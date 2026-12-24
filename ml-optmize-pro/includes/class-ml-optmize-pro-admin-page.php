@@ -16,7 +16,7 @@ class ML_Optimize_Pro_Admin_Page {
 	 */
 	public static function render_dashboard() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permissao negada.', 'ml-optmize-pro' ) );
+			wp_die( esc_html__( 'Permissão negada.', 'ml-optmize-pro' ) );
 		}
 		$score   = ML_Optimize_Pro_Performance_Hub::get_score();
 		$modules = ML_Optimize_Pro_Performance_Hub::get_active_modules();
@@ -26,22 +26,22 @@ class ML_Optimize_Pro_Admin_Page {
 		$last_preload = get_option( 'ml_optimize_pro_last_preload', '' );
 		?>
 		<div class="wrap ml-optmize-pro-admin">
-			<?php self::render_header( 'Performance Hub', 'Score estimado de otimizacao, modulos ativos e atalhos rapidos.' ); ?>
+			<?php self::render_header( 'Painel', 'Nota estimada de otimização, módulos ligados e atalhos.' ); ?>
 			<?php self::render_tabs( 'dashboard' ); ?>
 
 			<div class="mlopt-grid">
 				<div class="mlopt-card">
-					<h2>Score estimado</h2>
+					<h2>Nota estimada</h2>
 					<div class="mlopt-score-display">
 						<div class="mlopt-score-value-big"><?php echo (int) $score['percentage']; ?><span>%</span></div>
-						<div class="mlopt-score-label-big">Otimizacao estimada</div>
+						<div class="mlopt-score-label-big">Otimização estimada</div>
 					</div>
-					<p class="description">Score calculado a partir dos modulos ativos e da configuracao atual.</p>
+					<p class="description">Nota calculada pelos módulos ligados e pela configuração atual.</p>
 				</div>
 
 				<div class="mlopt-card">
-					<h2>Modulos ativos</h2>
-					<p class="description"><?php echo (int) $modules['active']; ?> de <?php echo (int) $modules['total']; ?> modulos ligados.</p>
+					<h2>Módulos ligados</h2>
+					<p class="description"><?php echo (int) $modules['active']; ?> de <?php echo (int) $modules['total']; ?> módulos ligados.</p>
 					<div class="mlopt-modules-grid">
 						<?php foreach ( $modules['modules'] as $name => $on ) : ?>
 							<div class="mlopt-module-pill <?php echo $on ? 'is-on' : 'is-off'; ?>">
@@ -53,19 +53,19 @@ class ML_Optimize_Pro_Admin_Page {
 				</div>
 
 				<div class="mlopt-card">
-					<h2>Atalhos rapidos</h2>
+					<h2>Atalhos</h2>
 					<div class="mlopt-shortcuts">
 						<button class="button button-primary mlopt-btn" data-action="purge-cache">
-							<span class="dashicons dashicons-trash"></span> Purgar cache
+							<span class="dashicons dashicons-trash"></span> Limpar cache
 						</button>
 						<button class="button mlopt-btn" data-action="run-db">
 							<span class="dashicons dashicons-database"></span> Limpar banco agora
 						</button>
 						<button class="button mlopt-btn" data-action="check-update">
-							<span class="dashicons dashicons-update"></span> Checar update
+							<span class="dashicons dashicons-update"></span> Procurar atualização
 						</button>
 						<button class="button mlopt-btn" data-action="export-settings">
-							<span class="dashicons dashicons-download"></span> Exportar config
+							<span class="dashicons dashicons-download"></span> Exportar configuração
 						</button>
 					</div>
 				</div>
@@ -73,34 +73,34 @@ class ML_Optimize_Pro_Admin_Page {
 				<div class="mlopt-card">
 					<h2>Banco de dados</h2>
 					<ul class="mlopt-stats">
-						<li><span>Revisoes</span><strong><?php echo (int) $db['revisions']; ?></strong></li>
-						<li><span>Autodrafts</span><strong><?php echo (int) $db['autodrafts']; ?></strong></li>
+						<li><span>Revisões</span><strong><?php echo (int) $db['revisions']; ?></strong></li>
+						<li><span>Rascunhos automáticos</span><strong><?php echo (int) $db['autodrafts']; ?></strong></li>
 						<li><span>Lixeira</span><strong><?php echo (int) $db['trash']; ?></strong></li>
-						<li><span>Spam</span><strong><?php echo (int) $db['spam']; ?></strong></li>
-						<li><span>Transients</span><strong><?php echo (int) $db['transients']; ?></strong></li>
-						<li><span>Tamanho DB</span><strong><?php echo esc_html( $db['db_size'] ); ?></strong></li>
+						<li><span>Comentários spam</span><strong><?php echo (int) $db['spam']; ?></strong></li>
+						<li><span>Dados temporários</span><strong><?php echo (int) $db['transients']; ?></strong></li>
+						<li><span>Tamanho do banco</span><strong><?php echo esc_html( $db['db_size'] ); ?></strong></li>
 					</ul>
 					<?php if ( $last_cleanup ) : ?>
-						<p class="description">Ultimo cleanup: <?php echo esc_html( $last_cleanup ); ?></p>
+						<p class="description">Última limpeza: <?php echo esc_html( $last_cleanup ); ?></p>
 					<?php endif; ?>
 				</div>
 
 				<div class="mlopt-card">
 					<h2>Atividade recente</h2>
 					<?php if ( empty( $logs ) ) : ?>
-						<p class="description">Nenhuma atividade registrada ainda. Ative os modulos para comecar a ver logs.</p>
+						<p class="description">Nenhuma atividade registrada ainda.</p>
 					<?php else : ?>
 						<ul class="mlopt-log-list">
 							<?php foreach ( $logs as $entry ) : ?>
 								<li class="mlopt-log-entry mlopt-log-<?php echo esc_attr( $entry['level'] ); ?>">
 									<span class="mlopt-log-time"><?php echo esc_html( $entry['time'] ); ?></span>
-									<span class="mlopt-log-module"><?php echo esc_html( $entry['module'] ); ?></span>
+									<span class="mlopt-log-module"><?php echo esc_html( self::log_label( $entry['module'] ) ); ?></span>
 									<span class="mlopt-log-msg"><?php echo esc_html( $entry['message'] ); ?></span>
 								</li>
 							<?php endforeach; ?>
 						</ul>
 					<?php endif; ?>
-					<p class="description">Ultimo preload: <?php echo esc_html( $last_preload ? $last_preload : '—' ); ?></p>
+					<p class="description">Último pré-carregamento: <?php echo esc_html( $last_preload ? $last_preload : '—' ); ?></p>
 				</div>
 			</div>
 		</div>
@@ -112,15 +112,17 @@ class ML_Optimize_Pro_Admin_Page {
 	 */
 	public static function render_tab_router() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permissao negada.', 'ml-optmize-pro' ) );
+			wp_die( esc_html__( 'Permissão negada.', 'ml-optmize-pro' ) );
 		}
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'cache';
-		$method = 'render_tab_' . $tab;
-		if ( method_exists( __CLASS__, $method ) ) {
-			call_user_func( array( __CLASS__, $method ) );
+		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'dashboard'; // phpcs:ignore WordPress.Security.NonceVerification
+		$tabs = array( 'cache', 'files', 'lazy', 'script_manager', 'bloat', 'fonts', 'preload', 'database', 'heartbeat', 'cdn', 'speculation', 'logs', 'settings' );
+		if ( ! in_array( $tab, $tabs, true ) ) {
+			self::render_dashboard();
 			return;
 		}
-		self::render_dashboard();
+		echo '<div class="wrap ml-optmize-pro-admin">';
+		call_user_func( array( __CLASS__, 'render_tab_' . $tab ) );
+		echo '</div>';
 	}
 
 	/**
@@ -128,25 +130,26 @@ class ML_Optimize_Pro_Admin_Page {
 	 */
 	public static function render_tab_cache() {
 		$s = ML_Optimize_Pro_Settings::all();
-		self::render_header( 'Cache', 'Page cache em disco, browser cache e cache preload.' );
+		self::render_header( 'Cache', 'Páginas prontas no servidor, cache do navegador e pré-carregamento.' );
 		self::render_tabs( 'cache' );
 		?>
 		<form method="post" class="mlopt-form" data-module="cache">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Page cache' ); ?>
-				<?php self::field_toggle( 'cache_enabled', 'Ativar page cache', 'Salva HTML estatico em /wp-content/cache/ml-optmize-pro/pages/. Recomenda-se ligado.' ); ?>
-				<?php self::field_toggle( 'cache_mobile', 'Cache separado para mobile', 'Gera versao mobile do cache (recomendado).' ); ?>
+			<?php self::module_open_card( 'Cache de página' ); ?>
+				<?php self::field_toggle( 'cache_enabled', 'Ativar cache de página', 'Guarda a página pronta e entrega sem montar de novo. Só para visita comum: quem está logado, tem carrinho, comentou ou digitou senha de post recebe a página montada na hora.' ); ?>
+				<?php self::field_toggle( 'cache_mobile', 'Cache separado para celular', 'Guarda uma versão própria para celular (recomendado).' ); ?>
 				<?php self::field_toggle( 'cache_logged_users', 'Cache para usuários logados', 'Sua escolha continua guardada, mas esta opção não tem mais efeito: quem está logado sempre recebe a página montada na hora, nunca uma página guardada.' ); ?>
-				<?php self::field_toggle( 'cache_preload', 'Cache preload automatico', 'Pre-aquece o cache via sitemap + posts recentes.' ); ?>
-				<?php self::field_toggle( 'cache_purge_on_update', 'Purgar cache ao atualizar post', 'Limpa o cache do post/arquivo sempre que um post muda.' ); ?>
-				<?php self::field_text( 'cache_lifespan', 'Lifespan (segundos)', '0 = infinito. Padrao 36000 (10h).', 'number' ); ?>
-				<?php self::field_textarea( 'cache_excluded_urls', 'URLs excluidas (uma por linha)', 'Padrao: /cart /checkout /my-account /wp-admin /wp-login.php' ); ?>
+				<?php self::field_toggle( 'cache_preload', 'Pré-carregar o cache sozinho', 'Abre as páginas principais uma vez por dia para o cache já estar pronto.' ); ?>
+				<?php self::field_toggle( 'cache_purge_on_update', 'Limpar o cache ao atualizar um post', 'Refaz a página do post, a inicial e a lista sempre que um post muda.' ); ?>
+				<?php self::field_text( 'cache_lifespan', 'Validade (segundos)', 'Padrão 36000 (10 horas). Com 0, nenhuma página guardada é entregue.', 'number' ); ?>
+				<?php self::field_textarea( 'cache_excluded_urls', 'Endereços fora do cache (um por linha)', 'Padrão: /cart, /checkout, /my-account, /wp-admin e /wp-login.php.' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Browser cache' ); ?>
-				<?php self::field_toggle( 'browser_cache_enabled', 'Ativar browser cache', 'Adiciona headers Expires e Cache-Control via .htaccess.' ); ?>
-				<?php self::field_text( 'browser_cache_expiry', 'Expiracao (segundos)', 'Padrao 31536000 (1 ano).', 'number' ); ?>
-				<p class="description">Para Nginx, copie o snippet mostrado em <a href="#" data-show="nginx">regras Nginx</a>.</p>
+			<?php self::module_open_card( 'Cache do navegador' ); ?>
+				<?php self::field_toggle( 'browser_cache_enabled', 'Ativar cache do navegador', 'Grava as regras no .htaccess: faz a cópia, grava, confere se o site abre e devolve o original sozinho se não abrir.' ); ?>
+				<?php self::field_text( 'browser_cache_expiry', 'Validade (segundos)', 'Padrão 31536000 (1 ano).', 'number' ); ?>
+				<p class="description"><?php echo ML_Optimize_Pro_Browser_Cache::is_applied() ? 'Situação agora: as regras estão gravadas no .htaccess deste site.' : 'Situação agora: este site não tem as regras gravadas no .htaccess.'; ?></p>
+				<details class="mlopt-details"><summary>Servidor Nginx: ver as regras para copiar</summary><pre><?php echo esc_html( ML_Optimize_Pro_Browser_Cache::nginx_rules( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry', YEAR_IN_SECONDS ) ) ); ?></pre></details>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'cache' ); ?>
@@ -158,32 +161,32 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: File Optimization.
 	 */
 	public static function render_tab_files() {
-		self::render_header( 'File Optimization', 'Minify, combine, defer, delay e remove unused CSS.' );
+		self::render_header( 'CSS e JavaScript', 'Reduzir, juntar e adiar os arquivos que o site carrega.' );
 		self::render_tabs( 'files' );
 		?>
 		<form method="post" class="mlopt-form" data-module="files">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Minify' ); ?>
-				<?php self::field_toggle( 'minify_html', 'Minify HTML', 'Remove comentarios e whitespace.' ); ?>
-				<?php self::field_toggle( 'minify_css', 'Minify CSS', 'Reduz tamanho do CSS.' ); ?>
-				<?php self::field_toggle( 'minify_js', 'Minify JS', 'Reduz tamanho do JS (regex leve).' ); ?>
+			<?php self::module_open_card( 'Reduzir' ); ?>
+				<?php self::field_toggle( 'minify_html', 'Reduzir HTML', 'Retira comentários e espaços da página.' ); ?>
+				<?php self::field_toggle( 'minify_css', 'Reduzir CSS', 'Diminui o tamanho do CSS.' ); ?>
+				<?php self::field_toggle( 'minify_js', 'Reduzir JavaScript', 'Diminui o tamanho do JavaScript.' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Combine' ); ?>
-				<?php self::field_toggle( 'combine_css', 'Combine CSS', 'Agrupa CSS em 1 arquivo. Recomendado off em HTTP/2.' ); ?>
-				<?php self::field_toggle( 'combine_js', 'Combine JS', 'Agrupa JS em 1 arquivo. Recomendado off em HTTP/2.' ); ?>
+			<?php self::module_open_card( 'Juntar' ); ?>
+				<?php self::field_toggle( 'combine_css', 'Juntar CSS', 'Agrupa o CSS em um arquivo. Em HTTP/2, prefira desligado.' ); ?>
+				<?php self::field_toggle( 'combine_js', 'Juntar JavaScript', 'Agrupa o JavaScript em um arquivo. Em HTTP/2, prefira desligado.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'JavaScript' ); ?>
-				<?php self::field_toggle( 'defer_js', 'Defer JavaScript', 'Adiciona defer em scripts nao criticos.' ); ?>
-				<?php self::field_toggle( 'delay_js', 'Delay JS execution', 'Aguarda interacao do usuario. Pode quebrar sites com scripts sincronos.' ); ?>
-				<?php self::field_textarea( 'delay_js_exclusions', 'Exclusoes (uma keyword por linha)', 'Palavras em src/conteudo que NAO devem ser atrasadas.' ); ?>
+				<?php self::field_toggle( 'defer_js', 'Adiar JavaScript', 'Os scripts não essenciais carregam depois da página.' ); ?>
+				<?php self::field_toggle( 'delay_js', 'Esperar a primeira interação', 'O JavaScript só roda quando a pessoa mexe na página. Pode afetar sites que dependem dele logo na abertura.' ); ?>
+				<?php self::field_textarea( 'delay_js_exclusions', 'Exceções (uma palavra por linha)', 'Scripts que tiverem essas palavras não esperam.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'CSS' ); ?>
-				<?php self::field_toggle( 'remove_unused_css', 'Remove Unused CSS (async)', 'Carrega CSS sem bloquear render via preload + onload.' ); ?>
-				<?php self::field_toggle( 'load_css_async', 'Load CSS Asynchronously', 'Metodo alternativo para load async.' ); ?>
-				<?php self::field_textarea( 'unused_css_safelist', 'Safelist (URLs que NAO devem ser atrasadas)', 'Padrao: wp-admin wp-includes fonts.googleapis.com' ); ?>
+				<?php self::field_toggle( 'remove_unused_css', 'CSS sem travar a abertura', 'Carrega o CSS em paralelo, sem segurar a página.' ); ?>
+				<?php self::field_toggle( 'load_css_async', 'CSS em paralelo (outro método)', 'Alternativa para quando a opção acima não servir ao tema.' ); ?>
+				<?php self::field_textarea( 'unused_css_safelist', 'Exceções de CSS (um endereço por linha)', 'Padrão: wp-admin, wp-includes e fonts.googleapis.com.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'files' ); ?>
@@ -195,24 +198,24 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Lazy Load.
 	 */
 	public static function render_tab_lazy() {
-		self::render_header( 'Lazy Load', 'Imagens, iframes, videos e lazy render de elementos.' );
+		self::render_header( 'Carregamento adiado', 'Imagens, vídeos e blocos carregam quando a pessoa chega perto deles.' );
 		self::render_tabs( 'lazy' );
 		?>
 		<form method="post" class="mlopt-form" data-module="lazy">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Lazy Load' ); ?>
-				<?php self::field_toggle( 'lazy_images', 'Lazy load imagens', 'Adiciona loading=lazy em <img>.' ); ?>
-				<?php self::field_toggle( 'lazy_iframes', 'Lazy load iframes', 'Adiciona loading=lazy em <iframe>.' ); ?>
-				<?php self::field_toggle( 'lazy_videos', 'Lazy load videos', 'Adiciona preload=none em <video>.' ); ?>
-				<?php self::field_toggle( 'lazy_youtube', 'Lazy YouTube (lite preview)', 'Substitui iframe do YouTube por lite preview com poster.' ); ?>
-				<?php self::field_toggle( 'lazy_bg_images', 'Lazy CSS background images', 'Via IntersectionObserver (requer config manual).' ); ?>
-				<?php self::field_text( 'lazy_skip_first', 'Pular as primeiras N imagens', 'Recomendado 1 (imagem LCP fica sem lazy).', 'number' ); ?>
-				<?php self::field_textarea( 'lazy_exclusions', 'Exclusoes (substring em src)', 'Ex: logo, hero, banner' ); ?>
+			<?php self::module_open_card( 'Imagens e vídeos' ); ?>
+				<?php self::field_toggle( 'lazy_images', 'Imagens', 'Cada imagem carrega quando vai aparecer na tela.' ); ?>
+				<?php self::field_toggle( 'lazy_iframes', 'Conteúdo incorporado (iframe)', 'Mapas e páginas incorporadas carregam quando vão aparecer.' ); ?>
+				<?php self::field_toggle( 'lazy_videos', 'Vídeos do site', 'O vídeo só é baixado quando a pessoa aperta o play.' ); ?>
+				<?php self::field_toggle( 'lazy_youtube', 'Vídeos do YouTube', 'Mostra a capa e só abre o YouTube no clique.' ); ?>
+				<?php self::field_toggle( 'lazy_bg_images', 'Imagens de fundo', 'Exige configuração manual no tema.' ); ?>
+				<?php self::field_text( 'lazy_skip_first', 'Primeiras imagens sem adiamento', 'Recomendado 1: a imagem principal abre na hora.', 'number' ); ?>
+				<?php self::field_textarea( 'lazy_exclusions', 'Exceções (parte do endereço da imagem)', 'Exemplo: logo' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Lazy Render' ); ?>
-				<?php self::field_toggle( 'lazy_render_enabled', 'Ativar Lazy Render', 'Adia a renderizacao de elementos off-screen via IntersectionObserver.' ); ?>
-				<?php self::field_textarea( 'lazy_render_selectors', 'Seletores CSS (um por linha)', 'Ex: #comments, #footer, .site-sidebar' ); ?>
+			<?php self::module_open_card( 'Blocos da página' ); ?>
+				<?php self::field_toggle( 'lazy_render_enabled', 'Adiar blocos fora da tela', 'Rodapé, comentários e laterais são montados quando a pessoa chega perto.' ); ?>
+				<?php self::field_textarea( 'lazy_render_selectors', 'Seletores CSS (um por linha)', 'Exemplo: #comments, #footer, .site-sidebar' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'lazy' ); ?>
@@ -224,19 +227,19 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Script Manager.
 	 */
 	public static function render_tab_script_manager() {
-		self::render_header( 'Script Manager', 'Desabilita scripts/CSS por URL, post type ou post ID. Test mode recomendado.' );
+		self::render_header( 'Gerenciador de scripts', 'Desliga scripts e CSS que não são usados em cada parte do site.' );
 		self::render_tabs( 'script_manager' );
 		$rules = ML_Optimize_Pro_Script_Manager::get_rules();
 		?>
 		<form method="post" class="mlopt-form" data-module="script_manager">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Configuracao' ); ?>
-				<?php self::field_toggle( 'script_manager_enabled', 'Ativar Script Manager', 'Quando ativo, aplica as rules abaixo.' ); ?>
-				<?php self::field_toggle( 'script_manager_test_mode', 'Test mode', 'Mostra o efeito somente para admins logados. Recomendado.' ); ?>
+			<?php self::module_open_card( 'Configuração' ); ?>
+				<?php self::field_toggle( 'script_manager_enabled', 'Ativar o gerenciador', 'Aplica as regras abaixo.' ); ?>
+				<?php self::field_toggle( 'script_manager_test_mode', 'Modo de teste', 'Só administradores logados veem o efeito. Recomendado.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'Regras' ); ?>
-				<p class="description">Adicione regras para desabilitar scripts/CSS. Handles separados por virgula. Para regex, comece com / (ex: /wp-content/plugins/contact-form-7/).</p>
+				<p class="description">Cada regra desliga scripts ou CSS pelo nome interno, separado por vírgula. Para buscar por trecho do endereço, comece com / (exemplo: /contact-form-7/).</p>
 				<div id="mlopt-rules" class="mlopt-rules"></div>
 				<button type="button" class="button" id="mlopt-add-rule">+ Adicionar regra</button>
 			<?php self::module_close_card(); ?>
@@ -254,35 +257,35 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Bloat Remover.
 	 */
 	public static function render_tab_bloat() {
-		self::render_header( 'Bloat Remover', 'Desabilita features do WP que custam performance.' );
+		self::render_header( 'Remover excessos', 'Desliga partes do WordPress que pesam e o site não usa.' );
 		self::render_tabs( 'bloat' );
 		?>
 		<form method="post" class="mlopt-form" data-module="bloat">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Frontend' ); ?>
-				<?php self::field_toggle( 'bloat_emojis', 'Desabilitar emojis', 'Remove script e CSS de emojis do WP.' ); ?>
-				<?php self::field_toggle( 'bloat_embeds', 'Desabilitar embeds', 'Remove oEmbed e scripts de embed.' ); ?>
-				<?php self::field_toggle( 'bloat_dashicons', 'Desabilitar dashicons (frontend)', 'Remove dashicons para visitantes deslogados.' ); ?>
-				<?php self::field_toggle( 'bloat_jquery_migrate', 'Remover jQuery Migrate', 'Moderno nao precisa.' ); ?>
-				<?php self::field_toggle( 'bloat_query_strings', 'Remover query strings', 'Remove ?ver= dos assets estaticos.' ); ?>
-				<?php self::field_toggle( 'bloat_wp_version', 'Remover versao do WP', 'Esconde a versao no HTML.' ); ?>
-				<?php self::field_toggle( 'bloat_rsd_link', 'Remover RSD link', 'Editoriais nao precisam.' ); ?>
-				<?php self::field_toggle( 'bloat_shortlink', 'Remover shortlink', 'Visual no head.' ); ?>
-				<?php self::field_toggle( 'bloat_rss_feeds', 'Desabilitar RSS feeds', 'Atencao: bloqueia acesso aos feeds.' ); ?>
-				<?php self::field_toggle( 'bloat_block_library', 'Remover Block Library CSS', 'Para sites classicos que nao usam Gutenberg.' ); ?>
-				<?php self::field_toggle( 'bloat_gutenberg_frontend', 'Remover Gutenberg frontend', 'Remove global styles inline.' ); ?>
+			<?php self::module_open_card( 'No site' ); ?>
+				<?php self::field_toggle( 'bloat_emojis', 'Desligar emojis do WordPress', 'Retira o script e o CSS de emojis.' ); ?>
+				<?php self::field_toggle( 'bloat_embeds', 'Desligar incorporação do WordPress', 'Retira os scripts que incorporam posts de outros sites.' ); ?>
+				<?php self::field_toggle( 'bloat_dashicons', 'Desligar ícones do painel no site', 'Visitantes não carregam os ícones do painel (Dashicons).' ); ?>
+				<?php self::field_toggle( 'bloat_jquery_migrate', 'Remover jQuery Migrate', 'Temas atuais não precisam dele.' ); ?>
+				<?php self::field_toggle( 'bloat_query_strings', 'Retirar a versão dos arquivos', 'Retira o ?ver= do endereço de CSS e JavaScript.' ); ?>
+				<?php self::field_toggle( 'bloat_wp_version', 'Esconder a versão do WordPress', 'A versão deixa de aparecer no código da página.' ); ?>
+				<?php self::field_toggle( 'bloat_rsd_link', 'Retirar o link RSD', 'Só serve para editores externos antigos.' ); ?>
+				<?php self::field_toggle( 'bloat_shortlink', 'Retirar o link curto', 'Retira o link curto do código da página.' ); ?>
+				<?php self::field_toggle( 'bloat_rss_feeds', 'Desligar feeds RSS', 'Atenção: quem lê o site por RSS perde o acesso.' ); ?>
+				<?php self::field_toggle( 'bloat_block_library', 'Retirar o CSS dos blocos', 'Para sites que não usam o editor de blocos.' ); ?>
+				<?php self::field_toggle( 'bloat_gutenberg_frontend', 'Retirar estilos globais dos blocos', 'Retira o CSS global que o editor de blocos põe na página.' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'API' ); ?>
-				<?php self::field_toggle( 'bloat_xmlrpc', 'Desabilitar XML-RPC', 'Reduz superficie de ataque.' ); ?>
-				<?php self::field_toggle( 'bloat_rest_api_users', 'Esconder REST users para anonimos', 'Bloqueia /wp-json/wp/v2/users.' ); ?>
+			<?php self::module_open_card( 'Acesso externo' ); ?>
+				<?php self::field_toggle( 'bloat_xmlrpc', 'Desligar XML-RPC', 'Fecha uma porta antiga de acesso ao WordPress.' ); ?>
+				<?php self::field_toggle( 'bloat_rest_api_users', 'Esconder a lista de usuários', 'Visitantes não consultam os usuários do site.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'Plugins' ); ?>
-				<?php self::field_toggle( 'bloat_woocommerce_bloat', 'Remover WooCommerce bloat', 'Cart fragments, estilos em paginas nao-woo.' ); ?>
-				<?php self::field_toggle( 'bloat_google_maps', 'Desabilitar Google Maps global', 'Ative por excecao via Script Manager.' ); ?>
-				<?php self::field_toggle( 'bloat_cf7', 'Desabilitar CF7 global', 'Ative por excecao via Script Manager.' ); ?>
-				<?php self::field_toggle( 'bloat_gravityforms', 'Desabilitar Gravity Forms global', 'Ative por excecao via Script Manager.' ); ?>
+				<?php self::field_toggle( 'bloat_woocommerce_bloat', 'Aliviar o WooCommerce', 'Fora da loja, retira os estilos e a atualização do carrinho.' ); ?>
+				<?php self::field_toggle( 'bloat_google_maps', 'Desligar Google Maps', 'Retira o Google Maps de todas as páginas.' ); ?>
+				<?php self::field_toggle( 'bloat_cf7', 'Contact Form 7 só onde há formulário', 'Retira os arquivos dele das outras páginas.' ); ?>
+				<?php self::field_toggle( 'bloat_gravityforms', 'Gravity Forms só onde há formulário', 'Retira os arquivos dele das outras páginas.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'bloat' ); ?>
@@ -294,21 +297,21 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Fonts.
 	 */
 	public static function render_tab_fonts() {
-		self::render_header( 'Fonts', 'Self-host Google Fonts, preload e font-display swap.' );
+		self::render_header( 'Fontes', 'Fontes do Google no próprio site e carregadas sem esconder o texto.' );
 		self::render_tabs( 'fonts' );
 		?>
 		<form method="post" class="mlopt-form" data-module="fonts">
 			<?php self::render_nonce_field(); ?>
 			<?php self::module_open_card( 'Google Fonts' ); ?>
-				<?php self::field_toggle( 'fonts_self_host', 'Self-host Google Fonts', 'Baixa as fontes para o servidor local e remove requests externos.' ); ?>
-				<?php self::field_toggle( 'fonts_combine', 'Combine Google Fonts', 'Combina multiplas chamadas em 1 request.' ); ?>
-				<?php self::field_toggle( 'fonts_preload', 'Preload fonts', 'Adiciona <link rel=preload as=font> para as URLs abaixo.' ); ?>
-				<?php self::field_textarea( 'fonts_preload_urls', 'URLs para preload (uma por linha)', '/wp-content/uploads/ml-optmize-pro-fonts/font_abc.woff2' ); ?>
+				<?php self::field_toggle( 'fonts_self_host', 'Guardar as fontes no site', 'Baixa as fontes do Google uma vez e entrega pelo seu servidor.' ); ?>
+				<?php self::field_toggle( 'fonts_combine', 'Juntar as chamadas', 'Reúne vários pedidos ao Google Fonts em um só.' ); ?>
+				<?php self::field_toggle( 'fonts_preload', 'Carregar fontes primeiro', 'As fontes abaixo são pedidas logo no início da página.' ); ?>
+				<?php self::field_textarea( 'fonts_preload_urls', 'Fontes para carregar primeiro (uma por linha)', 'Exemplo: /wp-content/uploads/ml-optmize-pro-fonts/font_abc.woff2' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Display & Fallbacks' ); ?>
-				<?php self::field_toggle( 'fonts_display_swap', 'font-display: swap automatico', 'Evita FOIT (flash of invisible text).' ); ?>
-				<?php self::field_toggle( 'fonts_system_first', 'System fonts primeiro', 'Mostra fontes do sistema antes do swap.' ); ?>
+			<?php self::module_open_card( 'Exibição' ); ?>
+				<?php self::field_toggle( 'fonts_display_swap', 'Mostrar o texto na hora', 'O texto aparece com uma fonte comum até a definitiva chegar.' ); ?>
+				<?php self::field_toggle( 'fonts_system_first', 'Fontes do sistema primeiro', 'Usa a fonte do aparelho antes da troca.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'fonts' ); ?>
@@ -320,24 +323,24 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Preload.
 	 */
 	public static function render_tab_preload() {
-		self::render_header( 'Preload & Resource Hints', 'Preload de recursos criticos, DNS prefetch, preconnect.' );
+		self::render_header( 'Pré-carregamento', 'Avisa o navegador do que ele vai precisar em seguida.' );
 		self::render_tabs( 'preload' );
 		?>
 		<form method="post" class="mlopt-form" data-module="preload">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Critical Resources' ); ?>
-				<?php self::field_toggle( 'preload_enabled', 'Ativar preload', 'Ativa o output das tags abaixo.' ); ?>
-				<?php self::field_textarea( 'critical_resources', 'Recursos criticos (formato: URL|as|type)', 'Ex: /wp-content/themes/x/style.css|style|text/css' ); ?>
+			<?php self::module_open_card( 'Arquivos essenciais' ); ?>
+				<?php self::field_toggle( 'preload_enabled', 'Ativar pré-carregamento', 'Vale para os arquivos da lista abaixo.' ); ?>
+				<?php self::field_textarea( 'critical_resources', 'Arquivos (endereço|tipo|formato, um por linha)', 'Exemplo: /wp-content/themes/x/style.css|style|text/css' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'DNS Prefetch' ); ?>
-				<?php self::field_toggle( 'dns_prefetch_enabled', 'Ativar DNS prefetch', 'Resolve DNS antecipadamente.' ); ?>
-				<?php self::field_textarea( 'dns_prefetch_hosts', 'Hosts (um por linha, sem //)', 'fonts.googleapis.com' ); ?>
+			<?php self::module_open_card( 'Endereços externos' ); ?>
+				<?php self::field_toggle( 'dns_prefetch_enabled', 'Localizar servidores antes', 'O navegador acha o endereço dos servidores antes de precisar deles.' ); ?>
+				<?php self::field_textarea( 'dns_prefetch_hosts', 'Servidores (um por linha)', 'Exemplo: //fonts.googleapis.com' ); ?>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Preconnect' ); ?>
-				<?php self::field_toggle( 'preconnect_enabled', 'Ativar preconnect', 'Estabelece conexao TLS + TCP antecipada.' ); ?>
-				<?php self::field_textarea( 'preconnect_hosts', 'Hosts (um por linha, sem //)', 'fonts.gstatic.com' ); ?>
+			<?php self::module_open_card( 'Conexão antecipada' ); ?>
+				<?php self::field_toggle( 'preconnect_enabled', 'Conectar antes', 'O navegador já deixa a conexão aberta com os servidores abaixo.' ); ?>
+				<?php self::field_textarea( 'preconnect_hosts', 'Servidores (um por linha)', 'Exemplo: //fonts.gstatic.com' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'preload' ); ?>
@@ -349,39 +352,39 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Database.
 	 */
 	public static function render_tab_database() {
-		self::render_header( 'Database', 'Limpeza automatica do banco + estatisticas.' );
+		self::render_header( 'Banco de dados', 'O que está acumulado no banco e o que limpar.' );
 		self::render_tabs( 'database' );
 		$db = ML_Optimize_Pro_Performance_Hub::get_db_stats();
 		?>
 		<form method="post" class="mlopt-form" data-module="database">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Estatisticas atuais' ); ?>
+			<?php self::module_open_card( 'Situação atual' ); ?>
 				<ul class="mlopt-stats">
-					<li><span>Revisoes</span><strong><?php echo (int) $db['revisions']; ?></strong></li>
-					<li><span>Autodrafts</span><strong><?php echo (int) $db['autodrafts']; ?></strong></li>
+					<li><span>Revisões</span><strong><?php echo (int) $db['revisions']; ?></strong></li>
+					<li><span>Rascunhos automáticos</span><strong><?php echo (int) $db['autodrafts']; ?></strong></li>
 					<li><span>Lixeira</span><strong><?php echo (int) $db['trash']; ?></strong></li>
-					<li><span>Spam</span><strong><?php echo (int) $db['spam']; ?></strong></li>
-					<li><span>Transients</span><strong><?php echo (int) $db['transients']; ?></strong></li>
-					<li><span>Orphan meta</span><strong><?php echo (int) $db['orphan_meta']; ?></strong></li>
-					<li><span>Tamanho DB</span><strong><?php echo esc_html( $db['db_size'] ); ?></strong></li>
+					<li><span>Comentários spam</span><strong><?php echo (int) $db['spam']; ?></strong></li>
+					<li><span>Dados temporários</span><strong><?php echo (int) $db['transients']; ?></strong></li>
+					<li><span>Campos sem dono</span><strong><?php echo (int) $db['orphan_meta']; ?></strong></li>
+					<li><span>Tamanho do banco</span><strong><?php echo esc_html( $db['db_size'] ); ?></strong></li>
 				</ul>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Cleanup automatico' ); ?>
-				<?php self::field_toggle( 'db_cleanup_enabled', 'Ativar cleanup automatico', 'Roda diariamente/semanalmente via cron.' ); ?>
-				<?php self::field_select( 'db_cleanup_schedule', 'Frequencia', array( 'daily' => 'Diario', 'weekly' => 'Semanal' ) ); ?>
-				<?php self::field_text( 'db_revisions_limit', 'Limite de revisoes por post', 'Padrao 5.', 'number' ); ?>
+			<?php self::module_open_card( 'Revisões e limpeza' ); ?>
+				<?php self::field_toggle( 'db_cleanup_enabled', 'Cuidar do banco', 'Ligado, aplica o limite de revisões abaixo. A limpeza não roda mais sozinha: ela só acontece quando você aperta "Limpar banco agora".' ); ?>
+				<?php self::field_select( 'db_cleanup_schedule', 'Frequência (sem efeito: a limpeza agora é só pelo botão)', array( 'daily' => 'Diária', 'weekly' => 'Semanal' ) ); ?>
+				<?php self::field_text( 'db_revisions_limit', 'Limite de revisões por post', 'Padrão 5.', 'number' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'Limpar agora' ); ?>
-				<?php self::field_toggle( 'db_cleanup_revisions', 'Limpar revisoes', 'Remove posts do tipo revision.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_autodrafts', 'Limpar autodrafts', 'Remove posts auto-draft.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_trash', 'Limpar lixeira', 'Remove posts com status trash.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_spam', 'Limpar spam comments', 'Remove comments marcados como spam.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_transients', 'Limpar transients expirados', 'Remove transients vencidos.' ); ?>
-				<?php self::field_toggle( 'db_cleanup_optimize', 'Otimizar tabelas (OPTIMIZE TABLE)', 'Roda no manual.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_revisions', 'Revisões', 'Apaga as versões antigas dos posts.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_autodrafts', 'Rascunhos automáticos', 'Apaga os rascunhos vazios com mais de um dia.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_trash', 'Lixeira', 'Apaga de vez os posts, páginas e mídias que estão na lixeira.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_spam', 'Comentários spam', 'Apaga os comentários marcados como spam.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_transients', 'Dados temporários vencidos', 'Apaga os dados temporários que já venceram.' ); ?>
+				<?php self::field_toggle( 'db_cleanup_optimize', 'Compactar tabelas', 'Roda junto com a limpeza. Tabelas acima de 64 MB são puladas para não travar o site.' ); ?>
 				<button type="button" class="button button-primary mlopt-btn" data-action="run-db">
-					<span class="dashicons dashicons-database"></span> Rodar cleanup agora
+					<span class="dashicons dashicons-database"></span> Limpar banco agora
 				</button>
 			<?php self::module_close_card(); ?>
 
@@ -394,16 +397,16 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Heartbeat.
 	 */
 	public static function render_tab_heartbeat() {
-		self::render_header( 'Heartbeat', 'Controle da API Heartbeat do WordPress.' );
+		self::render_header( 'Heartbeat', 'Consultas automáticas que o WordPress faz ao servidor.' );
 		self::render_tabs( 'heartbeat' );
 		?>
 		<form method="post" class="mlopt-form" data-module="heartbeat">
 			<?php self::render_nonce_field(); ?>
 			<?php self::module_open_card( 'Controle' ); ?>
-				<?php self::field_toggle( 'heartbeat_frontend', 'Heartbeat no frontend', 'Geralmente desnecessario.' ); ?>
-				<?php self::field_toggle( 'heartbeat_backend', 'Heartbeat no admin', 'Se ativo, controla a frequencia abaixo.' ); ?>
-				<?php self::field_toggle( 'heartbeat_editor', 'Heartbeat no editor', 'Auto-save usa heartbeat. Desligar em post types com revisoes.' ); ?>
-				<?php self::field_text( 'heartbeat_frequency', 'Frequencia (segundos)', 'Padrao 60. Minimo 15.', 'number' ); ?>
+				<?php self::field_toggle( 'heartbeat_frontend', 'Heartbeat no site', 'Quase nunca é necessário.' ); ?>
+				<?php self::field_toggle( 'heartbeat_backend', 'Heartbeat no painel', 'Ligado, usa a frequência abaixo.' ); ?>
+				<?php self::field_toggle( 'heartbeat_editor', 'Heartbeat no editor', 'O salvamento automático e o aviso de outra pessoa editando dependem dele.' ); ?>
+				<?php self::field_text( 'heartbeat_frequency', 'Frequência (segundos)', 'Padrão 60. Mínimo 15.', 'number' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'heartbeat' ); ?>
@@ -415,15 +418,15 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: CDN.
 	 */
 	public static function render_tab_cdn() {
-		self::render_header( 'CDN', 'Reescreve URLs estaticas para um CDN configurado.' );
+		self::render_header( 'CDN', 'Entrega imagens, CSS e JavaScript por uma rede externa.' );
 		self::render_tabs( 'cdn' );
 		?>
 		<form method="post" class="mlopt-form" data-module="cdn">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Configuracao' ); ?>
-				<?php self::field_toggle( 'cdn_enabled', 'Ativar CDN', 'Reescreve URLs estaticas para o CDN.' ); ?>
-				<?php self::field_text( 'cdn_url', 'URL do CDN', 'Ex: https://cdn.seusite.com' ); ?>
-				<?php self::field_textarea( 'cdn_excludes', 'Caminhos excluidos (um por linha)', 'Padrao: wp-content/uploads wp-includes' ); ?>
+			<?php self::module_open_card( 'Configuração' ); ?>
+				<?php self::field_toggle( 'cdn_enabled', 'Ativar CDN', 'Os arquivos do site passam a sair pelo endereço abaixo.' ); ?>
+				<?php self::field_text( 'cdn_url', 'Endereço do CDN', 'Exemplo: https://cdn.seusite.com' ); ?>
+				<?php self::field_textarea( 'cdn_excludes', 'Caminhos fora do CDN (um por linha)', 'Padrão: wp-content/uploads e wp-includes.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_actions( 'cdn' ); ?>
@@ -435,17 +438,17 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Speculation.
 	 */
 	public static function render_tab_speculation() {
-		self::render_header( 'Speculation Rules', 'Pre-renderiza links ao hover usando a Speculation Rules API (Chrome 109+).' );
+		self::render_header( 'Navegação antecipada', 'O navegador prepara a próxima página antes do clique (Chrome e Edge).' );
 		self::render_tabs( 'speculation' );
 		?>
 		<form method="post" class="mlopt-form" data-module="speculation">
 			<?php self::render_nonce_field(); ?>
-			<?php self::module_open_card( 'Speculation' ); ?>
-				<?php self::field_toggle( 'speculation_enabled', 'Ativar Speculation Rules', 'Otimiza perceived performance.' ); ?>
-				<?php self::field_select( 'speculation_eagerness', 'Eagerness', array(
-					'immediate'     => 'Immediate (pre-renderiza ao hover)',
-					'moderate'      => 'Moderate (pre-renderiza ao hover com 200ms)',
-					'conservative'  => 'Conservative (pre-renderiza ao click)',
+			<?php self::module_open_card( 'Próxima página' ); ?>
+				<?php self::field_toggle( 'speculation_enabled', 'Ativar navegação antecipada', 'A próxima página parece abrir na hora.' ); ?>
+				<?php self::field_select( 'speculation_eagerness', 'Quando preparar', array(
+					'immediate'     => 'Logo que o link aparece',
+					'moderate'      => 'Ao parar o mouse sobre o link',
+					'conservative'  => 'Ao começar o clique',
 				) ); ?>
 			<?php self::module_close_card(); ?>
 
@@ -458,29 +461,29 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Logs.
 	 */
 	public static function render_tab_logs() {
-		self::render_header( 'Logs', 'Atividade dos modulos. Max 200 entradas.' );
+		self::render_header( 'Registros', 'O que cada módulo fez. Guarda os 200 mais recentes.' );
 		self::render_tabs( 'logs' );
 		$logs = ML_Optimize_Pro_Logs::get( 200 );
 		?>
 		<div class="mlopt-card">
 			<div class="mlopt-card-actions">
 				<button class="button mlopt-btn" data-action="clear-logs">
-					<span class="dashicons dashicons-trash"></span> Limpar logs
+					<span class="dashicons dashicons-trash"></span> Limpar registros
 				</button>
 			</div>
 			<?php if ( empty( $logs ) ) : ?>
-				<p class="description">Nenhum log registrado ainda.</p>
+				<p class="description">Nenhum registro ainda.</p>
 			<?php else : ?>
 				<table class="widefat mlopt-log-table">
 					<thead>
-						<tr><th>Quando</th><th>Modulo</th><th>Nivel</th><th>Mensagem</th></tr>
+						<tr><th>Quando</th><th>Módulo</th><th>Situação</th><th>Mensagem</th></tr>
 					</thead>
 					<tbody>
 						<?php foreach ( $logs as $entry ) : ?>
 							<tr>
 								<td><?php echo esc_html( $entry['time'] ); ?></td>
-								<td><?php echo esc_html( $entry['module'] ); ?></td>
-								<td><span class="mlopt-badge mlopt-badge-<?php echo esc_attr( $entry['level'] ); ?>"><?php echo esc_html( $entry['level'] ); ?></span></td>
+								<td><?php echo esc_html( self::log_label( $entry['module'] ) ); ?></td>
+								<td><span class="mlopt-badge mlopt-badge-<?php echo esc_attr( $entry['level'] ); ?>"><?php echo esc_html( self::log_label( $entry['level'] ) ); ?></span></td>
 								<td><?php echo esc_html( $entry['message'] ); ?></td>
 							</tr>
 						<?php endforeach; ?>
@@ -495,33 +498,35 @@ class ML_Optimize_Pro_Admin_Page {
 	 * Tab: Settings.
 	 */
 	public static function render_tab_settings() {
-		self::render_header( 'Settings', 'Exportar / importar / resetar / auto-update via GitHub.' );
+		self::render_header( 'Configurações', 'Atualização, cópia das configurações e volta ao padrão.' );
 		self::render_tabs( 'settings' );
 		?>
 		<form method="post" class="mlopt-form" data-module="settings">
 			<?php self::render_nonce_field(); ?>
 			<input type="hidden" name="action" value="save_general">
-			<?php self::module_open_card( 'Updater (GitHub)' ); ?>
-				<?php self::field_text( 'updater_github_user', 'Usuario GitHub', 'Dono do repositorio oficial.', 'text' ); ?>
-				<?php self::field_text( 'updater_github_repo', 'Repositorio GitHub', 'Nome do repo.', 'text' ); ?>
+			<?php self::module_open_card( 'Atualização' ); ?>
+				<?php self::field_text( 'updater_github_user', 'Usuário do GitHub', 'Dono do repositório oficial.', 'text' ); ?>
+				<?php self::field_text( 'updater_github_repo', 'Repositório do GitHub', 'Nome do repositório oficial.', 'text' ); ?>
 				<button type="button" class="button mlopt-btn" data-action="check-update">
-					<span class="dashicons dashicons-update"></span> Checar update agora
+					<span class="dashicons dashicons-update"></span> Procurar atualização agora
 				</button>
 			<?php self::module_close_card(); ?>
 
-			<?php self::module_open_card( 'Import / Export / Reset' ); ?>
+			<?php self::module_open_card( 'Exportar, importar e restaurar' ); ?>
+				<div class="mlopt-shortcuts">
 				<button type="button" class="button mlopt-btn" data-action="export-settings">
-					<span class="dashicons dashicons-download"></span> Exportar config (JSON)
+					<span class="dashicons dashicons-download"></span> Exportar configuração
 				</button>
 				<button type="button" class="button mlopt-btn" data-action="import-settings">
-					<span class="dashicons dashicons-upload"></span> Importar config
+					<span class="dashicons dashicons-upload"></span> Importar configuração
 				</button>
-				<button type="button" class="button button-link-delete mlopt-btn" data-action="reset-settings">
-					<span class="dashicons dashicons-undo"></span> Resetar tudo
+				<button type="button" class="button mlopt-btn" data-action="reset-settings">
+					<span class="dashicons dashicons-undo"></span> Restaurar o padrão
 				</button>
+				</div>
 			<?php self::module_close_card(); ?>
 
-			<?php submit_button( 'Salvar configuracoes gerais' ); ?>
+			<?php submit_button( 'Salvar configurações gerais' ); ?>
 		</form>
 		<?php
 	}
@@ -535,14 +540,14 @@ class ML_Optimize_Pro_Admin_Page {
 	 * @param string $desc  Descricao.
 	 */
 	public static function render_header( $title, $desc ) {
+		self::$page_title = array( $title, $desc );
 		?>
 		<div class="mlopt-admin-hero">
 			<div class="mlopt-admin-hero-brand">
-				<div class="mlopt-admin-hero-mark"><img src="<?php echo esc_url( ML_OPTIMIZE_PRO_URL . 'assets/images/logo-wordpress.png' ); ?>" alt="ML Lopes Design"></div>
+				<div class="mlopt-admin-hero-mark"><img src="<?php echo esc_url( ML_OPTIMIZE_PRO_URL . 'assets/images/logo-ml.svg' ); ?>" alt="ML Lopes Design"></div>
 				<div class="mlopt-admin-hero-copy">
-					<div class="mlopt-admin-eyebrow">ML Lopes Design · Optimize Pro</div>
-					<h1><?php echo esc_html( $title ); ?></h1>
-					<p class="mlopt-admin-intro"><?php echo esc_html( $desc ); ?></p>
+					<div class="mlopt-brand-name">ML Optimize Pro</div>
+					<div class="mlopt-admin-eyebrow">Velocidade para WordPress</div>
 				</div>
 			</div>
 			<div class="mlopt-admin-hero-meta">
@@ -553,26 +558,33 @@ class ML_Optimize_Pro_Admin_Page {
 	}
 
 	/**
-	 * Renderiza as abas.
+	 * Título e descrição da tela atual (mostrados logo depois das abas).
+	 *
+	 * @var array
+	 */
+	private static $page_title = array( '', '' );
+
+	/**
+	 * Renderiza as abas e o título da tela.
 	 *
 	 * @param string $active Aba ativa.
 	 */
 	public static function render_tabs( $active ) {
 		$tabs = array(
-			'dashboard'      => array( 'label' => 'Performance Hub', 'icon' => 'dashicons-performance' ),
+			'dashboard'      => array( 'label' => 'Painel', 'icon' => 'dashicons-performance' ),
 			'cache'          => array( 'label' => 'Cache', 'icon' => 'dashicons-update' ),
-			'files'          => array( 'label' => 'File Optimization', 'icon' => 'dashicons-media-code' ),
-			'lazy'           => array( 'label' => 'Lazy Load', 'icon' => 'dashicons-images-alt2' ),
-			'script_manager' => array( 'label' => 'Script Manager', 'icon' => 'dashicons-editor-code' ),
-			'bloat'          => array( 'label' => 'Bloat Remover', 'icon' => 'dashicons-dismiss' ),
-			'fonts'          => array( 'label' => 'Fonts', 'icon' => 'dashicons-editor-textcolor' ),
-			'preload'        => array( 'label' => 'Preload & Hints', 'icon' => 'dashicons-admin-site' ),
-			'database'       => array( 'label' => 'Database', 'icon' => 'dashicons-database' ),
+			'files'          => array( 'label' => 'CSS e JavaScript', 'icon' => 'dashicons-media-code' ),
+			'lazy'           => array( 'label' => 'Carregamento adiado', 'icon' => 'dashicons-images-alt2' ),
+			'script_manager' => array( 'label' => 'Gerenciador de scripts', 'icon' => 'dashicons-editor-code' ),
+			'bloat'          => array( 'label' => 'Remover excessos', 'icon' => 'dashicons-dismiss' ),
+			'fonts'          => array( 'label' => 'Fontes', 'icon' => 'dashicons-editor-textcolor' ),
+			'preload'        => array( 'label' => 'Pré-carregamento', 'icon' => 'dashicons-admin-site' ),
+			'database'       => array( 'label' => 'Banco de dados', 'icon' => 'dashicons-database' ),
 			'heartbeat'      => array( 'label' => 'Heartbeat', 'icon' => 'dashicons-heart' ),
 			'cdn'            => array( 'label' => 'CDN', 'icon' => 'dashicons-cloud' ),
-			'speculation'    => array( 'label' => 'Speculation', 'icon' => 'dashicons-controls-forward' ),
-			'logs'           => array( 'label' => 'Logs', 'icon' => 'dashicons-list-view' ),
-			'settings'       => array( 'label' => 'Settings', 'icon' => 'dashicons-admin-generic' ),
+			'speculation'    => array( 'label' => 'Navegação antecipada', 'icon' => 'dashicons-controls-forward' ),
+			'logs'           => array( 'label' => 'Registros', 'icon' => 'dashicons-list-view' ),
+			'settings'       => array( 'label' => 'Configurações', 'icon' => 'dashicons-admin-generic' ),
 			'license'        => array( 'label' => 'Licença', 'icon' => 'dashicons-admin-network' ),
 		);
 		echo '<nav class="mlopt-admin-tabs">';
@@ -588,6 +600,11 @@ class ML_Optimize_Pro_Admin_Page {
 			echo '</a>';
 		}
 		echo '</nav>';
+		echo '<div class="mlopt-page-title"><h1>' . esc_html( self::$page_title[0] ) . '</h1><p class="mlopt-admin-intro">' . esc_html( self::$page_title[1] ) . '</p></div>';
+		$others = ML_Optimize_Pro_Settings::is_on( 'cache_enabled' ) ? ML_Optimize_Pro_Admin::other_page_caches() : array();
+		if ( $others ) {
+			echo '<div class="mlopt-notice"><strong>Outro plugin de cache está ativo neste site:</strong> ' . esc_html( implode( ', ', $others ) ) . '. Se o cache de página dele estiver ligado, os dois juntos podem mostrar página antiga: deixe só um cuidando das páginas.</div>';
+		}
 	}
 
 	/**
@@ -623,7 +640,7 @@ class ML_Optimize_Pro_Admin_Page {
 		?>
 		<div class="mlopt-card mlopt-actions">
 			<button type="button" class="button button-primary mlopt-btn-save" data-save="<?php echo esc_attr( $module ); ?>">
-				<span class="dashicons dashicons-saved"></span> Salvar modulo
+				<span class="dashicons dashicons-saved"></span> Salvar
 			</button>
 			<span class="mlopt-save-status"></span>
 		</div>
@@ -721,6 +738,28 @@ class ML_Optimize_Pro_Admin_Page {
 	}
 
 	/**
+	 * Nome em português de um módulo ou situação dos registros.
+	 *
+	 * @param string $key Chave guardada no registro.
+	 * @return string
+	 */
+	private static function log_label( $key ) {
+		$labels = array(
+			'cache'         => 'Cache',
+			'cache_preload' => 'Pré-carregamento',
+			'browser_cache' => 'Cache do navegador',
+			'database'      => 'Banco de dados',
+			'admin'         => 'Painel',
+			'settings'      => 'Configurações',
+			'info'          => 'Informação',
+			'success'       => 'Certo',
+			'warning'       => 'Aviso',
+			'error'         => 'Erro',
+		);
+		return $labels[ $key ] ?? $key;
+	}
+
+	/**
 	 * Retorna label de um modulo.
 	 *
 	 * @param string $name Modulo.
@@ -728,19 +767,19 @@ class ML_Optimize_Pro_Admin_Page {
 	 */
 	private static function module_label( $name ) {
 		$labels = array(
-			'cache'           => 'Page cache',
-			'browser_cache'   => 'Browser cache',
-			'minify'          => 'Minify',
-			'defer_js'        => 'Defer JS',
-			'delay_js'        => 'Delay JS',
-			'remove_unused'   => 'Remove Unused CSS',
-			'lazy_load'       => 'Lazy Load',
-			'script_manager'  => 'Script Manager',
-			'bloat'           => 'Bloat Remover',
-			'fonts'           => 'Fonts',
-			'db_cleanup'      => 'DB cleanup',
+			'cache'           => 'Cache de página',
+			'browser_cache'   => 'Cache do navegador',
+			'minify'          => 'Reduzir arquivos',
+			'defer_js'        => 'Adiar JavaScript',
+			'delay_js'        => 'Esperar interação',
+			'remove_unused'   => 'CSS em paralelo',
+			'lazy_load'       => 'Carregamento adiado',
+			'script_manager'  => 'Gerenciador de scripts',
+			'bloat'           => 'Remover excessos',
+			'fonts'           => 'Fontes no site',
+			'db_cleanup'      => 'Cuidar do banco',
 			'cdn'             => 'CDN',
-			'speculation'     => 'Speculation',
+			'speculation'     => 'Navegação antecipada',
 		);
 		return $labels[ $name ] ?? $name;
 	}

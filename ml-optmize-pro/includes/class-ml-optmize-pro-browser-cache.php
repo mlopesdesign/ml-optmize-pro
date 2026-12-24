@@ -1,9 +1,9 @@
 <?php
 /**
- * Browser Cache — adiciona headers de cache (expires, cache-control) no .htaccess.
+ * Browser Cache — cabeçalhos de cache (Expires, Cache-Control) pelo .htaccess.
  *
- * Estrategia: em vez de gerar headers via PHP (que sobe TTFB), escreve no .htaccess
- * uma vez. Detecta nginx vs apache vs litespeed e usa o metodo certo.
+ * Toda gravação segue a mesma ordem: confere se o site está abrindo, faz a cópia, grava,
+ * confere de novo e, se algo mudou para pior, devolve o arquivo original sozinho.
  *
  * @package MLOptimizePro
  */
@@ -16,6 +16,14 @@ class ML_Optimize_Pro_Browser_Cache {
 
 	const MARKER_START = '# BEGIN ML Optimize Pro Browser Cache';
 	const MARKER_END   = '# END ML Optimize Pro Browser Cache';
+	const BACKUP_EXT   = '.ml-optpro.bak';
+
+	/**
+	 * Conteúdo original enquanto a gravação não foi confirmada (null = nada pendente).
+	 *
+	 * @var string|null
+	 */
+	private static $pending = null;
 
 	/**
 	 * Registra hooks.
@@ -35,9 +43,10 @@ class ML_Optimize_Pro_Browser_Cache {
 		}
 		$server = self::detect_server();
 		if ( 'apache' === $server || 'litespeed' === $server ) {
-			return self::write_htaccess();
+			$expiry = (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry', 365 * DAY_IN_SECONDS );
+			return self::update_htaccess( self::MARKER_START . "\n" . self::apache_rules( $expiry ) . "\n" . self::MARKER_END . "\n" );
 		}
-		// Nginx / outros: fornece snippet pro user aplicar manualmente.
+		// Nginx / outros: o painel mostra as regras para aplicar no servidor.
 		return true;
 	}
 
@@ -47,52 +56,148 @@ class ML_Optimize_Pro_Browser_Cache {
 	 * @return bool|WP_Error
 	 */
 	public static function remove() {
-		$htaccess = self::htaccess_path();
-		if ( ! file_exists( $htaccess ) ) {
+		if ( ! file_exists( self::htaccess_path() ) ) {
 			return true;
 		}
-		$contents = file_get_contents( $htaccess );
-		if ( false === $contents ) {
-			return new WP_Error( 'ml_optpro_bc_read', __( 'Nao foi possivel ler .htaccess.', 'ml-optmize-pro' ) );
+		return self::update_htaccess( '' );
+	}
+
+	/**
+	 * As regras deste plugin estão gravadas no .htaccess?
+	 *
+	 * @return bool
+	 */
+	public static function is_applied() {
+		$path = self::htaccess_path();
+		return is_readable( $path ) && false !== strpos( (string) file_get_contents( $path ), self::MARKER_START );
+	}
+
+	/**
+	 * Troca o bloco do plugin no .htaccess, com cópia, teste e volta automática.
+	 *
+	 * @param string $block Bloco novo (vazio = só remover).
+	 * @return bool|WP_Error
+	 */
+	private static function update_htaccess( $block ) {
+		$path    = self::htaccess_path();
+		$existed = file_exists( $path );
+		$old     = $existed ? file_get_contents( $path ) : '';
+		if ( false === $old ) {
+			return new WP_Error( 'ml_optpro_bc_read', __( 'Não foi possível ler o arquivo .htaccess.', 'ml-optmize-pro' ) );
 		}
-		$clean = preg_replace( '/' . preg_quote( self::MARKER_START, '/' ) . '.*?' . preg_quote( self::MARKER_END, '/' ) . "\s*/is", '', $contents );
+		$clean = preg_replace( '/' . preg_quote( self::MARKER_START, '/' ) . '.*?' . preg_quote( self::MARKER_END, '/' ) . "\s*/is", '', $old );
 		if ( null === $clean ) {
-			return new WP_Error( 'ml_optpro_bc_regex', __( 'Falha no regex de limpeza.', 'ml-optmize-pro' ) );
+			return new WP_Error( 'ml_optpro_bc_regex', __( 'Não foi possível separar as regras antigas no .htaccess. Nada foi alterado.', 'ml-optmize-pro' ) );
 		}
-		if ( $clean !== $contents ) {
-			// Faz backup.
-			@copy( $htaccess, $htaccess . '.ml-optpro.bak' );
-			if ( false === file_put_contents( $htaccess, $clean ) ) {
-				return new WP_Error( 'ml_optpro_bc_write', __( 'Nao foi possivel escrever .htaccess.', 'ml-optmize-pro' ) );
+		$new = $block . $clean;
+		if ( $new === $old ) {
+			return true;
+		}
+		if ( $existed ? ! is_writable( $path ) : ! is_writable( dirname( $path ) ) ) {
+			return new WP_Error( 'ml_optpro_bc_write', __( 'Não foi possível gravar o .htaccess. Verifique as permissões do arquivo.', 'ml-optmize-pro' ) );
+		}
+
+		// 1. O site abre agora? Sem essa resposta não há como saber se a mudança deu certo.
+		$before = self::probe();
+		if ( ! self::is_healthy( $before ) ) {
+			return self::fail( 'ml_optpro_bc_probe', __( 'O .htaccess não foi alterado: o servidor não deixou o plugin conferir se o site está abrindo.', 'ml-optmize-pro' ) );
+		}
+
+		// 2. Cópia conferida.
+		if ( $existed ) {
+			$backup = $path . self::BACKUP_EXT;
+			if ( ! @copy( $path, $backup ) || file_get_contents( $backup ) !== $old ) {
+				return self::fail( 'ml_optpro_bc_backup', __( 'O .htaccess não foi alterado: não foi possível fazer a cópia de segurança.', 'ml-optmize-pro' ) );
 			}
 		}
+
+		// 3. Gravação. Se o PHP parar no meio do teste, o encerramento devolve o original.
+		self::$pending = $old;
+		register_shutdown_function( array( __CLASS__, 'restore_pending' ) );
+		if ( strlen( $new ) !== @file_put_contents( $path, $new, LOCK_EX ) ) {
+			self::restore_pending();
+			return self::fail( 'ml_optpro_bc_write', __( 'Não foi possível gravar o .htaccess. O arquivo original foi mantido.', 'ml-optmize-pro' ) );
+		}
+
+		// 4. O site continua abrindo? Tenta duas vezes para não confundir com uma falha passageira.
+		$after = self::probe();
+		if ( $after !== $before ) {
+			sleep( 1 );
+			$after = self::probe();
+		}
+		if ( $after !== $before ) {
+			self::restore_pending();
+			return self::fail( 'ml_optpro_bc_rollback', __( 'O site não abriu com as novas regras. O .htaccess original foi devolvido automaticamente e o site segue como estava.', 'ml-optmize-pro' ) );
+		}
+		self::$pending = null;
+		ML_Optimize_Pro_Logs::add(
+			'browser_cache',
+			'' === $block ? 'Regras de cache do navegador retiradas do .htaccess. O site foi conferido e abre normalmente.' : 'Regras de cache do navegador gravadas no .htaccess. O site foi conferido e abre normalmente.',
+			'success'
+		);
 		return true;
 	}
 
 	/**
-	 * Escreve regras no .htaccess.
-	 *
-	 * @return bool|WP_Error
+	 * Devolve o .htaccess original se houver gravação sem confirmação.
 	 */
-	private static function write_htaccess() {
-		$htaccess = self::htaccess_path();
-		if ( ! file_exists( $htaccess ) ) {
-			@file_put_contents( $htaccess, '' );
+	public static function restore_pending() {
+		if ( null === self::$pending ) {
+			return;
 		}
-		$contents = file_get_contents( $htaccess );
-		if ( false === $contents ) {
-			return new WP_Error( 'ml_optpro_bc_read', __( 'Nao foi possivel ler .htaccess.', 'ml-optmize-pro' ) );
+		$old           = self::$pending;
+		self::$pending = null;
+		$path          = self::htaccess_path();
+		if ( strlen( $old ) !== @file_put_contents( $path, $old, LOCK_EX ) && file_exists( $path . self::BACKUP_EXT ) ) {
+			@copy( $path . self::BACKUP_EXT, $path );
 		}
-		// Remove versao antiga.
-		$contents = preg_replace( '/' . preg_quote( self::MARKER_START, '/' ) . '.*?' . preg_quote( self::MARKER_END, '/' ) . "\s*/is", '', $contents );
-		$expiry  = (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry', 365 * DAY_IN_SECONDS );
-		$block   = self::MARKER_START . "\n" . self::apache_rules( $expiry ) . "\n" . self::MARKER_END . "\n";
-		$new     = $block . $contents;
-		@copy( $htaccess, $htaccess . '.ml-optpro.bak' );
-		if ( false === file_put_contents( $htaccess, $new ) ) {
-			return new WP_Error( 'ml_optpro_bc_write', __( 'Nao foi possivel escrever .htaccess. Verifique permissoes.', 'ml-optmize-pro' ) );
+	}
+
+	/**
+	 * Registra e devolve o erro.
+	 *
+	 * @param string $code    Código.
+	 * @param string $message Mensagem.
+	 * @return WP_Error
+	 */
+	private static function fail( $code, $message ) {
+		ML_Optimize_Pro_Logs::add( 'browser_cache', $message, 'error' );
+		return new WP_Error( $code, $message );
+	}
+
+	/**
+	 * Abre a página inicial e um arquivo estático do plugin e devolve os códigos de resposta.
+	 *
+	 * @return array
+	 */
+	private static function probe() {
+		$codes = array();
+		foreach ( array( home_url( '/' ), ML_OPTIMIZE_PRO_URL . 'assets/admin.css' ) as $url ) {
+			$response = wp_remote_get(
+				add_query_arg( 'mlopt_teste', wp_rand(), $url ),
+				array(
+					'timeout'   => 10,
+					'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
+					'headers'   => array( 'Cache-Control' => 'no-cache' ),
+				)
+			);
+			$codes[] = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
 		}
-		ML_Optimize_Pro_Logs::add( 'browser_cache', 'Regras de browser cache aplicadas no .htaccess.', 'success' );
+		return $codes;
+	}
+
+	/**
+	 * As duas respostas do teste são de site no ar?
+	 *
+	 * @param array $codes Códigos.
+	 * @return bool
+	 */
+	private static function is_healthy( $codes ) {
+		foreach ( $codes as $code ) {
+			if ( $code < 200 || $code >= 400 ) {
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -104,7 +209,7 @@ class ML_Optimize_Pro_Browser_Cache {
 	 */
 	public static function apache_rules( $expiry ) {
 		$expiry = max( 60, (int) $expiry );
-		return <<<HTACCESS
+		$rules  = <<<HTACCESS
 <IfModule mod_expires.c>
 ExpiresActive On
 ExpiresDefault A0
@@ -133,10 +238,17 @@ Header set Cache-Control "public, max-age={$expiry}, immutable"
 </FilesMatch>
 </IfModule>
 HTACCESS;
+		/**
+		 * Regras gravadas no .htaccess.
+		 *
+		 * @param string $rules  Regras.
+		 * @param int    $expiry Validade em segundos.
+		 */
+		return (string) apply_filters( 'ml_optimize_pro_htaccess_rules', $rules, $expiry );
 	}
 
 	/**
-	 * Gera snippet Nginx (para exibir nas instrucoes).
+	 * Gera snippet Nginx (para exibir nas instruções).
 	 *
 	 * @param int $expiry Expiry em segundos.
 	 * @return string
@@ -172,7 +284,7 @@ NGINX;
 				return 'nginx';
 			}
 		}
-		// Fallback: checa existencia do .htaccess.
+		// Fallback: checa existência do .htaccess.
 		if ( file_exists( self::htaccess_path() ) ) {
 			return 'apache';
 		}
@@ -189,16 +301,16 @@ NGINX;
 	}
 
 	/**
-	 * Verifica se o flush de regras precisa ser disparado.
+	 * Primeira gravação depois de instalar (uma tentativa por site).
 	 */
 	public static function maybe_flush_rules() {
-		if ( ! ML_Optimize_Pro_Settings::is_on( 'browser_cache_enabled' ) ) {
+		if ( wp_doing_ajax() || ! ML_Optimize_Pro_Settings::is_on( 'browser_cache_enabled' ) ) {
 			return;
 		}
-		$flag = get_option( 'ml_optimize_pro_bc_applied' );
-		if ( ! $flag ) {
-			self::apply();
+		if ( ! get_option( 'ml_optimize_pro_bc_applied' ) ) {
+			// Marca antes de gravar: o teste abre o próprio site e não pode chamar a si mesmo.
 			update_option( 'ml_optimize_pro_bc_applied', 1, false );
+			self::apply();
 		}
 	}
 }

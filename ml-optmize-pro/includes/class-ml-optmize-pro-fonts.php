@@ -129,7 +129,7 @@ class ML_Optimize_Pro_Fonts {
 				continue;
 			}
 			// Baixa arquivos de fonte referenciados.
-			$css_content = preg_replace_callback( '#url\(\s*[\'"]?([^\'")]+)[\'"]?\s*\)#i', function( $m ) use ( $url ) {
+			$css_content = preg_replace_callback( '#url\(\s*[\'"]?([^\'")]+)[\'"]?\s*\)#i', function( $m ) use ( $url, $dir ) {
 				$font_url = $m[1];
 				// Resolve relativo.
 				if ( 0 !== strpos( $font_url, 'http' ) && 0 !== strpos( $font_url, '//' ) ) {
@@ -166,7 +166,7 @@ class ML_Optimize_Pro_Fonts {
 	 */
 	private static function extract_url( $tag ) {
 		if ( preg_match( '/href=["\']([^"\']+)["\']/i', $tag, $m ) ) {
-			return $m[1];
+			return wp_specialchars_decode( $m[1], ENT_QUOTES );
 		}
 		return null;
 	}
@@ -180,7 +180,6 @@ class ML_Optimize_Pro_Fonts {
 	private static function fetch_url( $url ) {
 		$response = wp_remote_get( $url, array(
 			'timeout'   => 10,
-			'sslverify' => false,
 			'headers'   => array(
 				'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
 			),
@@ -199,13 +198,14 @@ class ML_Optimize_Pro_Fonts {
 	 * @return string|null URL local ou null.
 	 */
 	private static function download_font( $url, $dir ) {
-		$body = self::fetch_url( $url );
-		if ( ! $body ) {
-			return null;
-		}
 		$filename = 'font_' . md5( $url ) . ( false !== strpos( $url, '.woff2' ) ? '.woff2' : ( false !== strpos( $url, '.woff' ) ? '.woff' : '.ttf' ) );
 		$path     = $dir . $filename;
-		@file_put_contents( $path, $body );
+		if ( ! file_exists( $path ) || ! filesize( $path ) ) {
+			$body = self::fetch_url( $url );
+			if ( ! $body || strlen( $body ) !== @file_put_contents( $path, $body ) ) {
+				return null;
+			}
+		}
 		$upload_dir = wp_upload_dir();
 		return str_replace( $upload_dir['basedir'], $upload_dir['baseurl'], $path );
 	}

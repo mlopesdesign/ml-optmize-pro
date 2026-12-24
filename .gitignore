@@ -1,18 +1,14 @@
-# Build artifacts
+dist/
 *.zip
-!ml-app-base-core-v1.0.0.zip
-!ml-optmize-pro-v*.zip
-.DS_Store
-__MACOSX/
-.vscode/
-.idea/
-node_modules/
+.omc/
+.claude/
+.env
+*.db
+*.sqlite
 *.log
 *.bak
 *.tmp
-*.swp
-*.pyc
-
-# WordPress debug
-debug.log
-wp-config.php.bak
+node_modules/
+ESTADO.md
+REGISTRO_ACOES.md
+AUDITORIA*

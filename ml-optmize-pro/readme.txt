@@ -4,7 +4,7 @@ Tags: performance, cache, optimization, core web vitals, speed, lazy load, cdn, 
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,9 +69,9 @@ ML Optimize Pro e a suite premium de otimizacao WordPress feita pela ML Lopes De
 * AVIF / WebP detection
 
 **Database Optimization**
-* Limpa revisoes, autodrafts, trashed posts, spam comments, transients expirados
-* Otimiza tabelas MyISAM / InnoDB
-* Schedule automatico (diario / semanal)
+* Limpa revisões, rascunhos automáticos, lixeira, comentários spam e dados temporários vencidos
+* Compacta tabelas de até 64 MB
+* Só roda quando o administrador pede
 
 **CDN & Compatibility**
 * Rewrite de URLs estaticas para CDN
@@ -139,6 +139,17 @@ Em ML Optimize Pro > Modulos, desligue o switch. Todas as otimizacoes sao granul
 6. Database cleanup
 
 == Changelog ==
+
+= 1.2.0 =
+* Melhorias de segurança.
+* Limpeza do banco: passa a usar as funções do próprio WordPress, então campos, categorias e anexos saem junto e os outros plugins são avisados. Não roda mais sozinha: só quando o administrador aperta o botão, com confirmação antes.
+* Compactar tabelas: tabelas acima de 64 MB são puladas para não travar o site.
+* Cache do navegador (.htaccess): faz a cópia, grava, confere se o site abre e devolve o arquivo original sozinho se não abrir. Desligar a opção agora retira as regras.
+* Fontes no próprio site: os arquivos agora vão para a pasta certa e são baixados uma vez só, com a conferência de segurança ligada.
+* Painel: as abas voltam a abrir cada uma a sua tela (antes todas mostravam a inicial). As regras do Gerenciador de scripts e as listas com um item por linha agora são gravadas corretamente.
+* Painel: aviso quando outro plugin de cache de página está ligado no mesmo site.
+* Painel todo em português, com o novo visual e o novo logo.
+* As configurações salvas não mudam com a atualização.
 
 = 1.1.3 =
 * Melhorias de segurança. Atualização recomendada para todos os sites.
