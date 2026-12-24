@@ -4,7 +4,7 @@ Tags: performance, cache, optimization, core web vitals, speed, lazy load, cdn, 
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -140,6 +140,10 @@ Em ML Optimize Pro > Modulos, desligue o switch. Todas as otimizacoes sao granul
 
 == Changelog ==
 
+= 1.1.3 =
+* Melhorias de segurança. Atualização recomendada para todos os sites.
+* O cache de páginas é refeito uma vez depois da atualização. Nenhuma configuração muda.
+
 = 1.1.1 =
 * Corrigido (crítico): com o plugin ativo sozinho (sem outro plugin ML que carregasse o cliente de licença antes), o site inteiro caía com erro fatal "Class ML_License_Client_V2 not found". O cliente de licença agora é carregado sempre. Nenhuma mudança de comportamento.
 
@@ -220,6 +224,9 @@ Em ML Optimize Pro > Modulos, desligue o switch. Todas as otimizacoes sao granul
 * Lancamento inicial: cache de pagina, minify CSS/JS, defer/delay JS, remove unused CSS, lazy load, lazy render, script manager, bloat remover, self-host Google Fonts, preload, Speculation Rules, DB cleanup, heartbeat control, CDN rewrite, Performance Hub, auto-update via GitHub.
 
 == Upgrade Notice ==
+
+= 1.1.3 =
+Melhorias de segurança. Atualização recomendada para todos os sites.
 
 = 1.1.0 =
 Licença pelo site tools.mlopesdesign.com.br com teste grátis de 30 dias (começa sozinho no primeiro acesso ao painel). Sem licença, o cache e a otimização continuam funcionando; só salvar configurações e as ações do painel ficam bloqueadas.
