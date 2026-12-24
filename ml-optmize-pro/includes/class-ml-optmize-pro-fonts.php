@@ -180,7 +180,6 @@ class ML_Optimize_Pro_Fonts {
 	private static function fetch_url( $url ) {
 		$response = wp_remote_get( $url, array(
 			'timeout'   => 10,
-			'sslverify' => false,
 			'headers'   => array(
 				'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
 			),

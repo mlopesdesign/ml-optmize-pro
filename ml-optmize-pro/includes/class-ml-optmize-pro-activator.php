@@ -102,9 +102,6 @@ class ML_Optimize_Pro_Activator {
 		if ( ! wp_next_scheduled( 'ml_optimize_pro_preload_event' ) ) {
 			wp_schedule_event( time() + 60, 'daily', 'ml_optimize_pro_preload_event' );
 		}
-		if ( ! wp_next_scheduled( 'ml_optimize_pro_db_cleanup_event' ) ) {
-			wp_schedule_event( time() + 300, 'weekly', 'ml_optimize_pro_db_cleanup_event' );
-		}
 		if ( ! wp_next_scheduled( 'ml_optimize_pro_logs_prune_event' ) ) {
 			wp_schedule_event( time() + 3600, 'daily', 'ml_optimize_pro_logs_prune_event' );
 		}

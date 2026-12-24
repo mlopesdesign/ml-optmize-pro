@@ -167,7 +167,7 @@ class ML_Optimize_Pro_Cache {
 		}
 		if ( ! empty( $_GET ) ) {
 			// Previa, feed, busca, comentario em analise e acoes de carrinho.
-			$blocked = array( 'preview', 'preview_id', 'preview_nonce', 'feed', 's', 'unapproved', 'moderation-hash', 'add-to-cart', 'remove_item', 'wc-ajax' );
+			$blocked = array( 'preview', 'preview_id', 'preview_nonce', 'feed', 's', 'unapproved', 'moderation-hash', 'add-to-cart', 'remove_item', 'wc-ajax', 'mlopt_teste' );
 			foreach ( $blocked as $key ) {
 				if ( isset( $_GET[ $key ] ) ) {
 					return false;
@@ -459,7 +459,7 @@ class ML_Optimize_Pro_Cache {
 				}
 			}
 		}
-		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache purgado para post #%d', $post_id ), 'info' );
+		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache refeito para o post #%d', $post_id ), 'info' );
 	}
 
 	/**

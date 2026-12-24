@@ -336,7 +336,7 @@ class ML_Optimize_Pro_License {
 	 */
 	public static function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permissao negada.', 'ml-optmize-pro' ) );
+			wp_die( esc_html__( 'Permissão negada.', 'ml-optmize-pro' ) );
 		}
 		echo '<div class="wrap ml-optmize-pro-admin">';
 		self::render_tab();
@@ -440,7 +440,7 @@ class ML_Optimize_Pro_License {
 							<tr><td><strong>Teste grátis</strong></td><td>30 dias com tudo liberado, uma vez por site. Reinstalar não reinicia a contagem.</td></tr>
 							<tr><td><strong>Licença anual</strong></td><td>Vale em 1 site. Para usar em outro, remova deste site.</td></tr>
 							<tr><td><strong>Pacote Agência</strong></td><td>Uma chave para todos os plugins ML em 5, 10 ou 50 sites.</td></tr>
-							<tr><td><strong>Sem licença</strong></td><td>O cache e a otimização continuam funcionando no site, do jeito que estão. Só o painel fica bloqueado para salvar configurações e usar as ações (purgar cache, limpar banco etc.).</td></tr>
+							<tr><td><strong>Sem licença</strong></td><td>O cache e a otimização continuam funcionando no site, do jeito que estão. Só o painel fica bloqueado para salvar configurações e usar as ações (limpar cache, limpar banco etc.).</td></tr>
 						</tbody>
 					</table>
 					<p class="description">A licença é conferida uma vez por dia, em segundo plano — nunca durante a visita de alguém ao site. Sem internet, o site continua liberado por até 7 dias.</p>
@@ -494,7 +494,7 @@ class ML_Optimize_Pro_License {
 	 */
 	private static function guard_admin_request( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permissao negada.', 'ml-optmize-pro' ) );
+			wp_die( esc_html__( 'Permissão negada.', 'ml-optmize-pro' ) );
 		}
 		check_admin_referer( $nonce_action );
 	}

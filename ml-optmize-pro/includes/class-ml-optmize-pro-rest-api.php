@@ -95,7 +95,7 @@ class ML_Optimize_Pro_REST_API {
 			return $guard;
 		}
 		$count = ML_Optimize_Pro_Cache::purge_all();
-		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache purgado manualmente: %d arquivos', $count ), 'info' );
+		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache limpo: %d arquivos', $count ), 'info' );
 		return rest_ensure_response( array(
 			'purged' => $count,
 		) );

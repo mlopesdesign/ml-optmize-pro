@@ -5,7 +5,7 @@
  * - Limpa: revisoes, autodrafts, trash, spam comments, transients expirados.
  * - Otimiza tabelas.
  * - Limita revisoes futuras.
- * - Cron: diario / semanal.
+ * - Só roda quando o administrador pede, nunca sozinha.
  *
  * @package MLOptimizePro
  */
@@ -15,6 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class ML_Optimize_Pro_Database {
+
+	/**
+	 * Tamanho máximo de tabela para compactar (64 MB).
+	 */
+	const OPTIMIZE_MAX_BYTES = 67108864;
 
 	/**
 	 * Registra hooks.
@@ -50,16 +55,16 @@ class ML_Optimize_Pro_Database {
 	}
 
 	/**
-	 * Hook do cron — roda cleanup.
+	 * Agendamento antigo: a limpeza não roda mais sozinha. Retira o agendamento e não apaga nada.
 	 */
 	public static function run_cleanup() {
-		$stats = self::run( 'scheduled' );
-		ML_Optimize_Pro_Logs::add( 'database', sprintf( 'Cleanup automatico: %s', wp_json_encode( $stats ) ), 'success' );
-		update_option( 'ml_optimize_pro_last_cleanup', current_time( 'mysql' ), false );
+		wp_clear_scheduled_hook( 'ml_optimize_pro_db_cleanup_event' );
 	}
 
 	/**
-	 * Executa cleanup manual via admin.
+	 * Limpeza pedida pelo administrador, sempre pelas funções do próprio WordPress: os dados
+	 * ligados (campos, categorias, anexos) saem juntos e os outros plugins são avisados.
+	 * Trabalha por tempo; se sobrar, "more" volta verdadeiro e o painel chama de novo.
 	 *
 	 * @param string $source Fonte.
 	 * @return array Estatisticas.
@@ -67,86 +72,93 @@ class ML_Optimize_Pro_Database {
 	public static function run( $source = 'manual' ) {
 		global $wpdb;
 		$stats = array(
-			'revisions'    => 0,
-			'autodrafts'   => 0,
-			'trash'        => 0,
-			'spam'         => 0,
-			'transients'   => 0,
-			'optimize'     => 0,
+			'revisions'  => 0,
+			'autodrafts' => 0,
+			'trash'      => 0,
+			'spam'       => 0,
+			'transients' => 0,
+			'optimize'   => 0,
+			'skipped'    => 0,
+			'more'       => false,
 		);
-		// 1) Revisoes.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_revisions' ) ) {
-			$ids = $wpdb->get_col(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'revision' LIMIT 5000"
-			);
-			if ( ! empty( $ids ) ) {
-				$count = count( $ids );
-				foreach ( array_chunk( $ids, 200 ) as $chunk ) {
-					$ids_chunk = array_map( 'absint', $chunk );
-					$placeholders = implode( ',', array_fill( 0, count( $ids_chunk ), '%d' ) );
-					$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE ID IN ($placeholders)", $ids_chunk ) );
-				}
-				$stats['revisions'] = $count;
+		if ( 'manual' !== $source ) {
+			return $stats;
+		}
+		$deadline = microtime( true ) + 12;
+		$delete_post = static function ( $id ) {
+			return (bool) wp_delete_post( $id, true );
+		};
+		$steps = array(
+			array( 'revisions', 'db_cleanup_revisions', $wpdb->posts, 'ID', "post_type = 'revision'", static function ( $id ) {
+				$done = wp_delete_post_revision( $id );
+				return $done && ! is_wp_error( $done );
+			} ),
+			// Rascunho automático recente pode estar aberto agora no editor de alguém.
+			array( 'autodrafts', 'db_cleanup_autodrafts', $wpdb->posts, 'ID', $wpdb->prepare( "post_status = 'auto-draft' AND post_modified < %s", wp_date( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ), $delete_post ),
+			array( 'trash', 'db_cleanup_trash', $wpdb->posts, 'ID', "post_status = 'trash'", $delete_post ),
+			array( 'spam', 'db_cleanup_spam', $wpdb->comments, 'comment_ID', "comment_approved = 'spam'", static function ( $id ) {
+				return (bool) wp_delete_comment( $id, true );
+			} ),
+		);
+		foreach ( $steps as $step ) {
+			if ( ! ML_Optimize_Pro_Settings::is_on( $step[1] ) ) {
+				continue;
 			}
-		}
-		// 2) Autodrafts.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_autodrafts' ) ) {
-			$ids = $wpdb->get_col(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'auto-draft' LIMIT 5000"
-			);
-			if ( ! empty( $ids ) ) {
-				$count = count( $ids );
-				foreach ( array_chunk( $ids, 200 ) as $chunk ) {
-					$ids_chunk = array_map( 'absint', $chunk );
-					$placeholders = implode( ',', array_fill( 0, count( $ids_chunk ), '%d' ) );
-					$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE ID IN ($placeholders)", $ids_chunk ) );
-				}
-				$stats['autodrafts'] = $count;
-			}
-		}
-		// 3) Trash.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_trash' ) ) {
-			$count = (int) $wpdb->query(
-				"DELETE FROM {$wpdb->posts} WHERE post_status = 'trash'"
-			);
-			$stats['trash'] = $count;
-		}
-		// 4) Spam comments.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_spam' ) ) {
-			$count = (int) $wpdb->query(
-				"DELETE FROM {$wpdb->comments} WHERE comment_approved = 'spam'"
-			);
-			$stats['spam'] = $count;
-		}
-		// 5) Transients expirados.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_transients' ) ) {
-			$time = time();
-			$count = (int) $wpdb->query(
-				$wpdb->prepare(
-					"DELETE a, b FROM {$wpdb->options} a
-					 LEFT JOIN {$wpdb->options} b ON b.option_name = REPLACE(a.option_name, '_transient_timeout_', '_transient_')
-					 WHERE a.option_name LIKE '_transient_timeout_%' AND a.option_value < %d",
-					$time
-				)
-			);
-			$stats['transients'] = $count;
-		}
-		// 6) Optimize tables.
-		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_optimize' ) && 'manual' === $source ) {
-			$tables = $wpdb->get_results( "SHOW TABLES", ARRAY_N );
-			$count  = 0;
-			if ( is_array( $tables ) ) {
-				foreach ( $tables as $row ) {
-					$table = $row[0];
-					if ( 0 === strpos( $table, $wpdb->prefix ) ) {
-						$wpdb->query( "OPTIMIZE TABLE `{$table}`" );
-						$count++;
+			$last = 0;
+			do {
+				// Tabela, coluna e condição são fixas, montadas acima.
+				$ids = $wpdb->get_col( "SELECT {$step[3]} FROM {$step[2]} WHERE {$step[4]} AND {$step[3]} > " . (int) $last . " ORDER BY {$step[3]} ASC LIMIT 100" ); // phpcs:ignore WordPress.DB.PreparedSQL
+				foreach ( $ids as $id ) {
+					if ( microtime( true ) > $deadline ) {
+						$stats['more'] = true;
+						return $stats;
+					}
+					$last = (int) $id;
+					if ( call_user_func( $step[5], $last ) ) {
+						$stats[ $step[0] ]++;
 					}
 				}
+			} while ( 100 === count( $ids ) );
+		}
+		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_transients' ) ) {
+			$stats['transients'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value < %d", $wpdb->esc_like( '_transient_timeout_' ) . '%', time() ) );
+			delete_expired_transients( true );
+		}
+		if ( ML_Optimize_Pro_Settings::is_on( 'db_cleanup_optimize' ) ) {
+			// Compactar trava a tabela enquanto roda: só as pequenas, uma por vez, dentro do tempo.
+			$tables = $wpdb->get_results( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $wpdb->prefix ) . '%' ) );
+			foreach ( (array) $tables as $table ) {
+				if ( empty( $table->Engine ) ) {
+					continue;
+				}
+				if ( (int) $table->Data_length + (int) $table->Index_length > self::OPTIMIZE_MAX_BYTES || microtime( true ) > $deadline ) {
+					$stats['skipped']++;
+					continue;
+				}
+				$wpdb->query( 'OPTIMIZE TABLE `' . str_replace( '`', '``', $table->Name ) . '`' ); // phpcs:ignore WordPress.DB.PreparedSQL
+				$stats['optimize']++;
 			}
-			$stats['optimize'] = $count;
 		}
 		return $stats;
+	}
+
+	/**
+	 * Resumo da limpeza em uma frase, para os registros.
+	 *
+	 * @param array $stats Números.
+	 * @return string
+	 */
+	public static function describe( $stats ) {
+		return sprintf(
+			'Limpeza pedida no painel: %1$d revisões, %2$d rascunhos automáticos, %3$d da lixeira, %4$d comentários spam e %5$d dados temporários. Tabelas compactadas: %6$d; puladas por tamanho ou tempo: %7$d.',
+			$stats['revisions'],
+			$stats['autodrafts'],
+			$stats['trash'],
+			$stats['spam'],
+			$stats['transients'],
+			$stats['optimize'],
+			$stats['skipped']
+		);
 	}
 
 	/**

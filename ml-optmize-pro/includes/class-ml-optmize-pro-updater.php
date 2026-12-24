@@ -195,7 +195,7 @@ class ML_Optimize_Pro_Updater {
 			'version'           => $remote_version,
 			'author'            => '<a href="https://mlopesdesign.com.br">ML Lopes Design</a>',
 			'homepage'          => 'https://mlopesdesign.com.br/plugins/ml-optmize-pro',
-			'short_description' => 'Suite premium de otimizacao WordPress.',
+			'short_description' => 'Pacote premium de velocidade para WordPress.',
 			'sections'          => array(
 				'description' => isset( $release['body'] ) ? wp_kses_post( $release['body'] ) : '',
 				'changelog'   => isset( $release['body'] ) ? wp_kses_post( $release['body'] ) : '',

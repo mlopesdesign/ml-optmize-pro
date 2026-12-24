@@ -16,6 +16,11 @@ class ML_Optimize_Pro_Admin {
 	const NONCE_FIELD  = '_mlopt_nonce';
 
 	/**
+	 * Campos de lista (um item por linha).
+	 */
+	const LIST_FIELDS = array( 'cache_excluded_urls', 'cdn_excludes', 'delay_js_exclusions', 'unused_css_safelist', 'lazy_exclusions', 'lazy_render_selectors', 'fonts_preload_urls', 'critical_resources', 'dns_prefetch_hosts', 'preconnect_hosts' );
+
+	/**
 	 * Registra hooks.
 	 */
 	public static function register() {
@@ -43,14 +48,14 @@ class ML_Optimize_Pro_Admin {
 	}
 
 	/**
-	 * Adiciona link "Settings" no plugin list.
+	 * Adiciona o link "Configurações" na lista de plugins.
 	 *
 	 * @param array $links Links.
 	 * @return array
 	 */
 	public static function plugin_action_links( $links ) {
 		$settings_url = admin_url( 'admin.php?page=' . self::MENU_SLUG );
-		$settings     = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Configuracoes', 'ml-optmize-pro' ) . '</a>';
+		$settings     = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Configurações', 'ml-optmize-pro' ) . '</a>';
 		array_unshift( $links, $settings );
 		return $links;
 	}
@@ -64,25 +69,25 @@ class ML_Optimize_Pro_Admin {
 			esc_html__( 'ML Optimize Pro', 'ml-optmize-pro' ),
 			'manage_options',
 			self::MENU_SLUG,
-			array( 'ML_Optimize_Pro_Admin_Page', 'render_dashboard' ),
-			'data:image/svg+xml;base64,' . base64_encode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#a7aaad"><path d="M11 2L4 11h5l-1 7 7-9h-5l1-7z"/></svg>' ),
+			array( 'ML_Optimize_Pro_Admin_Page', 'render_tab_router' ),
+			'data:image/svg+xml;base64,' . base64_encode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="#F2F2F2"><path d="M11 2L4 11h5l-1 7 7-9h-5l1-7z"/></svg>' ),
 			59
 		);
 		$tabs = array(
-			'dashboard'     => __( 'Performance Hub', 'ml-optmize-pro' ),
+			'dashboard'     => __( 'Painel', 'ml-optmize-pro' ),
 			'cache'         => __( 'Cache', 'ml-optmize-pro' ),
-			'files'         => __( 'File Optimization', 'ml-optmize-pro' ),
-			'lazy'          => __( 'Lazy Load', 'ml-optmize-pro' ),
-			'script_manager'=> __( 'Script Manager', 'ml-optmize-pro' ),
-			'bloat'         => __( 'Bloat Remover', 'ml-optmize-pro' ),
-			'fonts'         => __( 'Fonts', 'ml-optmize-pro' ),
-			'preload'       => __( 'Preload & Hints', 'ml-optmize-pro' ),
-			'database'      => __( 'Database', 'ml-optmize-pro' ),
+			'files'         => __( 'CSS e JavaScript', 'ml-optmize-pro' ),
+			'lazy'          => __( 'Carregamento adiado', 'ml-optmize-pro' ),
+			'script_manager'=> __( 'Gerenciador de scripts', 'ml-optmize-pro' ),
+			'bloat'         => __( 'Remover excessos', 'ml-optmize-pro' ),
+			'fonts'         => __( 'Fontes', 'ml-optmize-pro' ),
+			'preload'       => __( 'Pré-carregamento', 'ml-optmize-pro' ),
+			'database'      => __( 'Banco de dados', 'ml-optmize-pro' ),
 			'heartbeat'     => __( 'Heartbeat', 'ml-optmize-pro' ),
 			'cdn'           => __( 'CDN', 'ml-optmize-pro' ),
-			'speculation'   => __( 'Speculation', 'ml-optmize-pro' ),
-			'logs'          => __( 'Logs', 'ml-optmize-pro' ),
-			'settings'      => __( 'Settings', 'ml-optmize-pro' ),
+			'speculation'   => __( 'Navegação antecipada', 'ml-optmize-pro' ),
+			'logs'          => __( 'Registros', 'ml-optmize-pro' ),
+			'settings'      => __( 'Configurações', 'ml-optmize-pro' ),
 		);
 		foreach ( $tabs as $slug => $label ) {
 			add_submenu_page(
@@ -137,8 +142,16 @@ class ML_Optimize_Pro_Admin {
 			'restUrl'  => rest_url( 'ml-optimize-pro/v1/' ),
 			'restNonce'=> wp_create_nonce( 'wp_rest' ),
 			'strings'  => array(
-				'confirmReset'  => __( 'Tem certeza? Isso restaura todos os defaults.', 'ml-optmize-pro' ),
-				'confirmPurge'  => __( 'Purgar todo o cache?', 'ml-optmize-pro' ),
+				'confirmReset'  => __( 'Restaurar todas as configurações para o padrão?', 'ml-optmize-pro' ),
+				'confirmPurge'  => __( 'Limpar todo o cache?', 'ml-optmize-pro' ),
+				'confirmDb'     => __( 'Limpar o banco agora? O que está marcado na aba Banco de dados é apagado de vez, inclusive a lixeira.', 'ml-optmize-pro' ),
+				'purged'        => __( 'Cache limpo: %d arquivos', 'ml-optmize-pro' ),
+				'dbWorking'     => __( 'Limpando: %d itens', 'ml-optmize-pro' ),
+				'dbDone'        => __( 'Banco limpo: %d itens', 'ml-optmize-pro' ),
+				'dbSkipped'     => __( 'Tabelas grandes puladas: %d', 'ml-optmize-pro' ),
+				'updateFound'   => __( 'Versão publicada: %s', 'ml-optmize-pro' ),
+				'updateNone'    => __( 'Não foi possível consultar agora', 'ml-optmize-pro' ),
+				'rulesApplied'  => __( 'Regras aplicadas', 'ml-optmize-pro' ),
 				'confirmDelete' => __( 'Excluir esta regra?', 'ml-optmize-pro' ),
 				'saving'        => __( 'Salvando...', 'ml-optmize-pro' ),
 				'saved'         => __( 'Salvo', 'ml-optmize-pro' ),
@@ -226,11 +239,11 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_purge_cache() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$count = ML_Optimize_Pro_Cache::purge_all();
-		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache purgado via AJAX: %d arquivos', $count ), 'info' );
+		ML_Optimize_Pro_Logs::add( 'cache', sprintf( 'Cache limpo pelo painel: %d arquivos', $count ), 'info' );
 		wp_send_json_success( array( 'purged' => $count ) );
 	}
 
@@ -240,11 +253,11 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_run_db_cleanup() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$stats = ML_Optimize_Pro_Database::run( 'manual' );
-		ML_Optimize_Pro_Logs::add( 'database', sprintf( 'Cleanup manual: %s', wp_json_encode( $stats ) ), 'success' );
+		ML_Optimize_Pro_Logs::add( 'database', ML_Optimize_Pro_Database::describe( $stats ), 'success' );
 		update_option( 'ml_optimize_pro_last_cleanup', current_time( 'mysql' ), false );
 		wp_send_json_success( array( 'stats' => $stats ) );
 	}
@@ -255,7 +268,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_apply_browser_cache() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$result = ML_Optimize_Pro_Browser_Cache::apply();
@@ -271,11 +284,11 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_reset_settings() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		ML_Optimize_Pro_Settings::reset();
-		ML_Optimize_Pro_Logs::add( 'settings', 'Settings resetados para defaults.', 'warning' );
+		ML_Optimize_Pro_Logs::add( 'settings', 'Configurações restauradas para o padrão.', 'warning' );
 		wp_send_json_success();
 	}
 
@@ -285,7 +298,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_export_settings() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		wp_send_json_success( array( 'json' => ML_Optimize_Pro_Settings::export_json() ) );
 	}
@@ -296,7 +309,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_import_settings() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$json = isset( $_POST['json'] ) ? wp_unslash( $_POST['json'] ) : '';
@@ -313,19 +326,19 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_save_setting() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$key   = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : '';
 		$value = isset( $_POST['value'] );
 		if ( ! $key ) {
-			wp_send_json_error( array( 'message' => 'missing_key' ) );
+			wp_send_json_error( array( 'message' => __( 'Falta o nome da configuração.', 'ml-optmize-pro' ) ) );
 		}
 		$raw = isset( $_POST['value'] ) ? wp_unslash( $_POST['value'] ) : '';
 		// Se for booleano, vira 0/1.
 		$allowed = array_keys( ML_Optimize_Pro_Settings::defaults() );
 		if ( ! in_array( $key, $allowed, true ) ) {
-			wp_send_json_error( array( 'message' => 'invalid_key' ) );
+			wp_send_json_error( array( 'message' => __( 'Configuração desconhecida.', 'ml-optmize-pro' ) ) );
 		}
 		ML_Optimize_Pro_Settings::set( $key, $raw );
 		wp_send_json_success();
@@ -337,14 +350,14 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_save_module() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$module  = isset( $_POST['module'] ) ? sanitize_key( wp_unslash( $_POST['module'] ) ) : '';
 		$payload = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '{}';
 		$payload = json_decode( $payload, true );
 		if ( ! is_array( $payload ) ) {
-			wp_send_json_error( array( 'message' => 'invalid_payload' ) );
+			wp_send_json_error( array( 'message' => __( 'Os dados enviados não puderam ser lidos.', 'ml-optmize-pro' ) ) );
 		}
 		// Sanitiza e filtra.
 		$allowed = array_keys( ML_Optimize_Pro_Settings::defaults() );
@@ -353,7 +366,11 @@ class ML_Optimize_Pro_Admin {
 			if ( ! in_array( $key, $allowed, true ) ) {
 				continue;
 			}
-			if ( is_array( $value ) ) {
+			if ( in_array( $key, self::LIST_FIELDS, true ) && is_string( $value ) ) {
+				// Listas: um item por linha (sanitize_text_field juntava tudo numa linha só).
+				$text          = sanitize_textarea_field( $value );
+				$clean[ $key ] = in_array( $key, array( 'cache_excluded_urls', 'cdn_excludes' ), true ) ? preg_split( '/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY ) : $text;
+			} elseif ( is_array( $value ) ) {
 				$clean[ $key ] = array_map( 'sanitize_text_field', $value );
 			} elseif ( is_bool( $value ) ) {
 				$clean[ $key ] = $value ? 1 : 0;
@@ -361,8 +378,24 @@ class ML_Optimize_Pro_Admin {
 				$clean[ $key ] = sanitize_text_field( (string) $value );
 			}
 		}
+		// Regras do Gerenciador de scripts vêm no mesmo envio.
+		if ( 'script_manager' === $module && isset( $payload['rules_json'] ) ) {
+			$rules = json_decode( (string) $payload['rules_json'], true );
+			if ( is_array( $rules ) ) {
+				ML_Optimize_Pro_Script_Manager::save_rules( $rules );
+			}
+		}
+		$bc_before = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
 		ML_Optimize_Pro_Settings::save( $clean );
-		ML_Optimize_Pro_Logs::add( 'admin', sprintf( 'Modulo %s salvo.', $module ), 'info' );
+		$bc_after = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
+		if ( 'cache' === $module && $bc_before !== $bc_after ) {
+			update_option( 'ml_optimize_pro_bc_applied', 1, false );
+			$result = ML_Optimize_Pro_Browser_Cache::apply();
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => __( 'Configurações salvas.', 'ml-optmize-pro' ) . ' ' . $result->get_error_message() ) );
+			}
+		}
+		ML_Optimize_Pro_Logs::add( 'admin', sprintf( 'Configurações salvas: %s.', $module ), 'info' );
 		wp_send_json_success();
 	}
 
@@ -372,14 +405,14 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_save_script_rule() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$rules = ML_Optimize_Pro_Script_Manager::get_rules();
 		$index = isset( $_POST['index'] ) ? (int) $_POST['index'] : -1;
 		$rule  = isset( $_POST['rule'] ) ? json_decode( wp_unslash( $_POST['rule'] ), true ) : null;
 		if ( ! is_array( $rule ) ) {
-			wp_send_json_error( array( 'message' => 'invalid_rule' ) );
+			wp_send_json_error( array( 'message' => __( 'Regra inválida.', 'ml-optmize-pro' ) ) );
 		}
 		if ( $index >= 0 && isset( $rules[ $index ] ) ) {
 			$rules[ $index ] = $rule;
@@ -396,7 +429,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_delete_script_rule() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		$rules = ML_Optimize_Pro_Script_Manager::get_rules();
@@ -415,7 +448,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_clear_logs() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		ML_Optimize_Pro_Logs::clear();
@@ -428,13 +461,13 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_check_update() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		ML_Optimize_Pro_Updater::clear_cache();
 		delete_site_transient( 'update_plugins' );
 		$release = ML_Optimize_Pro_Updater::fetch_remote();
 		if ( ! $release ) {
-			wp_send_json_error( array( 'message' => 'fetch_failed' ) );
+			wp_send_json_error( array( 'message' => __( 'Não foi possível consultar a versão publicada agora.', 'ml-optmize-pro' ) ) );
 		}
 		wp_send_json_success( array( 'release' => $release ) );
 	}
@@ -445,7 +478,7 @@ class ML_Optimize_Pro_Admin {
 	public static function ajax_get_enqueued() {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
 		}
 		$url = isset( $_POST['url'] ) ? esc_url_raw( wp_unslash( $_POST['url'] ) ) : home_url( '/' );
 		// Faz request e captura a pagina.
@@ -466,6 +499,43 @@ class ML_Optimize_Pro_Admin {
 			'scripts' => array_values( array_unique( $js[1] ?? array() ) ),
 			'styles'  => array_values( array_unique( $css[1] ?? array() ) ),
 		) );
+	}
+
+	/**
+	 * Outros plugins de cache de página ligados neste site.
+	 *
+	 * @return array Nomes.
+	 */
+	public static function other_page_caches() {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$known = array(
+			'wp-rocket/wp-rocket.php'                    => 'WP Rocket',
+			'w3-total-cache/w3-total-cache.php'          => 'W3 Total Cache',
+			'wp-super-cache/wp-cache.php'                => 'WP Super Cache',
+			'litespeed-cache/litespeed-cache.php'        => 'LiteSpeed Cache',
+			'wp-fastest-cache/wpFastestCache.php'        => 'WP Fastest Cache',
+			'cache-enabler/cache-enabler.php'            => 'Cache Enabler',
+			'sg-cachepress/sg-cachepress.php'            => 'SiteGround Optimizer',
+			'hummingbird-performance/wp-hummingbird.php' => 'Hummingbird',
+			'breeze/breeze.php'                          => 'Breeze',
+			'flying-press/flying-press.php'              => 'FlyingPress',
+			'swift-performance-lite/performance.php'     => 'Swift Performance',
+			'comet-cache/comet-cache.php'                => 'Comet Cache',
+			'nitropack/main.php'                         => 'NitroPack',
+		);
+		$found = array();
+		foreach ( $known as $file => $name ) {
+			if ( is_plugin_active( $file ) ) {
+				$found[] = $name;
+			}
+		}
+		// Cache instalado pela hospedagem ou por plugin fora da lista.
+		if ( ! $found && defined( 'WP_CACHE' ) && WP_CACHE && file_exists( WP_CONTENT_DIR . '/advanced-cache.php' ) ) {
+			$found[] = 'cache instalado em wp-content/advanced-cache.php';
+		}
+		return $found;
 	}
 
 	/**

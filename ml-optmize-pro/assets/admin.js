@@ -21,6 +21,40 @@
 		});
 	}
 
+	// Troca o texto do botão sem perder o ícone.
+	function setLabel($btn, text) {
+		const $icon = $btn.children('.dashicons').detach();
+		$btn.text(' ' + text).prepend($icon);
+	}
+	function fill(text, value) {
+		return String(text || '').replace(/%[sd]/, value);
+	}
+
+	// Limpeza do banco em etapas: chama de novo enquanto sobrar trabalho.
+	function cleanDb($btn, total, skipped) {
+		mloptAjax('ml_optimize_pro_run_db_cleanup').done(function(r){
+			if (!r || !r.success || !r.data || !r.data.stats) {
+				$btn.prop('disabled', false);
+				setLabel($btn, (r && r.data && r.data.message) || strings.error);
+				return;
+			}
+			const s = r.data.stats;
+			const round = s.revisions + s.autodrafts + s.trash + s.spam + s.transients;
+			total += round;
+			skipped += s.skipped;
+			if (s.more && round > 0) {
+				setLabel($btn, fill(strings.dbWorking, total));
+				cleanDb($btn, total, skipped);
+				return;
+			}
+			$btn.prop('disabled', false);
+			setLabel($btn, fill(strings.dbDone, total) + (skipped ? '. ' + fill(strings.dbSkipped, skipped) : ''));
+		}).fail(function(){
+			$btn.prop('disabled', false);
+			setLabel($btn, strings.error);
+		});
+	}
+
 	// Show save status
 	function setStatus($el, msg, type) {
 		$el.removeClass('is-success is-error').addClass('is-visible');
@@ -28,7 +62,7 @@
 		$el.text(msg);
 		setTimeout(function(){
 			$el.removeClass('is-visible is-success is-error');
-		}, 2400);
+		}, type === 'error' ? 9000 : 2400);
 	}
 
 	// === SAVE MODULE ===
@@ -88,26 +122,22 @@
 				mloptAjax('ml_optimize_pro_purge_cache').always(function(r){
 					$btn.prop('disabled', false);
 					if (r && r.success) {
-						$btn.text('Purgado: ' + (r.data && r.data.purged ? r.data.purged : 0) + ' arquivos');
+						setLabel($btn, fill(strings.purged, r.data && r.data.purged ? r.data.purged : 0));
 					}
 				});
 				break;
 			case 'run-db':
-				mloptAjax('ml_optimize_pro_run_db_cleanup').always(function(r){
-					$btn.prop('disabled', false);
-					if (r && r.success && r.data && r.data.stats) {
-						const s = r.data.stats;
-						$btn.text('Limpos: ' + (s.revisions + s.autodrafts + s.trash + s.spam + s.transients));
-					}
-				});
+				if (!confirm(strings.confirmDb)) { $btn.prop('disabled', false); return; }
+				setLabel($btn, fill(strings.dbWorking, 0));
+				cleanDb($btn, 0, 0);
 				break;
 			case 'check-update':
 				mloptAjax('ml_optimize_pro_check_update').always(function(r){
 					$btn.prop('disabled', false);
 					if (r && r.success) {
-						$btn.text('Update checado (versao: ' + (r.data.release && r.data.release.tag_name) + ')');
+						setLabel($btn, fill(strings.updateFound, (r.data.release && r.data.release.tag_name) || ''));
 					} else {
-						$btn.text('Sem update disponivel');
+						setLabel($btn, strings.updateNone);
 					}
 				});
 				break;
@@ -126,7 +156,7 @@
 						const url = URL.createObjectURL(blob);
 						const a = document.createElement('a');
 						a.href = url;
-						a.download = 'ml-optmize-pro-settings.json';
+						a.download = 'ml-optimize-pro-configuracoes.json';
 						a.click();
 						URL.revokeObjectURL(url);
 					}
@@ -160,7 +190,7 @@
 			case 'apply-browser-cache':
 				mloptAjax('ml_optimize_pro_apply_browser_cache').always(function(r){
 					$btn.prop('disabled', false);
-					if (r && r.success) $btn.text('Regras aplicadas');
+					if (r && r.success) setLabel($btn, strings.rulesApplied);
 				});
 				break;
 		}
@@ -174,24 +204,24 @@
 		'<div class="mlopt-rule" data-idx="' + idx + '">' +
 			'<select class="mlopt-rule-scope" data-k="scope">' +
 				'<option value="everywhere">Em toda parte</option>' +
-				'<option value="current">Pagina/post atual</option>' +
-				'<option value="post_type">Por post type</option>' +
-				'<option value="archive">Archives</option>' +
-				'<option value="front_page">Home</option>' +
-				'<option value="blog">Blog page</option>' +
-				'<option value="search">Search</option>' +
-				'<option value="404">404</option>' +
+				'<option value="current">Página ou post atual</option>' +
+				'<option value="post_type">Por tipo de conteúdo</option>' +
+				'<option value="archive">Listas e categorias</option>' +
+				'<option value="front_page">Página inicial</option>' +
+				'<option value="blog">Página do blog</option>' +
+				'<option value="search">Busca</option>' +
+				'<option value="404">Página não encontrada</option>' +
 			'</select>' +
-			'<input type="text" class="mlopt-rule-handles" placeholder="handle1, handle2, /regex/" data-k="handles" />' +
+			'<input type="text" class="mlopt-rule-handles" placeholder="nome1, nome2, /trecho/" data-k="handles" />' +
 			'<select class="mlopt-rule-type" data-k="type">' +
-				'<option value="all">Script + CSS</option>' +
-				'<option value="script">Apenas script</option>' +
-				'<option value="style">Apenas CSS</option>' +
+				'<option value="all">Script e CSS</option>' +
+				'<option value="script">Só script</option>' +
+				'<option value="style">Só CSS</option>' +
 			'</select>' +
 			'<select class="mlopt-rule-device" data-k="device">' +
-				'<option value="all">Todos devices</option>' +
-				'<option value="desktop">Apenas desktop</option>' +
-				'<option value="mobile">Apenas mobile</option>' +
+				'<option value="all">Todos os aparelhos</option>' +
+				'<option value="desktop">Só computador</option>' +
+				'<option value="mobile">Só celular</option>' +
 			'</select>' +
 			'<input type="text" class="mlopt-rule-full" placeholder="Nota (opcional)" data-k="note" />' +
 			'<div class="mlopt-rule-actions">' +

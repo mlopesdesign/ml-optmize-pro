@@ -88,7 +88,7 @@ class ML_Optimize_Pro_Cache_Preload {
 		// Faz warmup em batch (max MAX_URLS_PER_RUN).
 		$urls = array_slice( $urls, 0, self::MAX_URLS_PER_RUN );
 		$count = self::warmup( $urls );
-		ML_Optimize_Pro_Logs::add( 'cache_preload', sprintf( 'Preload concluido: %d/%d URLs', $count, count( $urls ) ), 'success' );
+		ML_Optimize_Pro_Logs::add( 'cache_preload', sprintf( 'Pré-carregamento concluído: %d de %d páginas', $count, count( $urls ) ), 'success' );
 		update_option( 'ml_optimize_pro_last_preload', current_time( 'mysql' ), false );
 	}
 
