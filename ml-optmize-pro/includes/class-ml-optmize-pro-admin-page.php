@@ -136,7 +136,7 @@ class ML_Optimize_Pro_Admin_Page {
 			<?php self::module_open_card( 'Page cache' ); ?>
 				<?php self::field_toggle( 'cache_enabled', 'Ativar page cache', 'Salva HTML estatico em /wp-content/cache/ml-optmize-pro/pages/. Recomenda-se ligado.' ); ?>
 				<?php self::field_toggle( 'cache_mobile', 'Cache separado para mobile', 'Gera versao mobile do cache (recomendado).' ); ?>
-				<?php self::field_toggle( 'cache_logged_users', 'Cache para usuarios logados', 'Desligado por padrao (recomendado).' ); ?>
+				<?php self::field_toggle( 'cache_logged_users', 'Cache para usuários logados', 'Sua escolha continua guardada, mas esta opção não tem mais efeito: quem está logado sempre recebe a página montada na hora, nunca uma página guardada.' ); ?>
 				<?php self::field_toggle( 'cache_preload', 'Cache preload automatico', 'Pre-aquece o cache via sitemap + posts recentes.' ); ?>
 				<?php self::field_toggle( 'cache_purge_on_update', 'Purgar cache ao atualizar post', 'Limpa o cache do post/arquivo sempre que um post muda.' ); ?>
 				<?php self::field_text( 'cache_lifespan', 'Lifespan (segundos)', '0 = infinito. Padrao 36000 (10h).', 'number' ); ?>

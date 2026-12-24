@@ -18,6 +18,7 @@ global $wpdb;
 $options = array(
 	'ml_optimize_pro_settings',
 	'ml_optimize_pro_mu_rev',
+	'ml_optimize_pro_cache_rev',
 	'ml_optimize_pro_bc_applied',
 	'ml_optimize_pro_script_rules',
 	'ml_optimize_pro_bloat_rules',
