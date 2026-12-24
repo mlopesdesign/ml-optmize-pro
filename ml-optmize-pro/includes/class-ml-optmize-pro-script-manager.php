@@ -173,7 +173,8 @@ class ML_Optimize_Pro_Script_Manager {
 	private static function match_url_rules( $rules ) {
 		$matched = array();
 		$uri     = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$post_id = is_singular() ? (int) get_queried_object_id() : 0;
+		// A página escolhida para o blog também é uma página.
+		$post_id = is_singular() || ( is_home() && ! is_front_page() ) ? (int) get_queried_object_id() : 0;
 		$pt      = is_singular() ? get_post_type() : '';
 		foreach ( $rules as $rule ) {
 			if ( self::rule_matches( $rule, $uri, $post_id, $pt ) ) {
@@ -205,7 +206,7 @@ class ML_Optimize_Pro_Script_Manager {
 				return in_array( $post_id, array_map( 'absint', $ids ), true );
 			case 'post_type':
 				$pts = isset( $rule['post_types'] ) ? (array) $rule['post_types'] : array();
-				return $pt && in_array( $pt, $pts, true );
+				return $pts && ( ( $pt && in_array( $pt, $pts, true ) ) || is_post_type_archive( $pts ) );
 			case 'archive':
 				return is_archive();
 			case 'front_page':
@@ -218,6 +219,49 @@ class ML_Optimize_Pro_Script_Manager {
 				return is_404();
 		}
 		return false;
+	}
+
+	/**
+	 * Tipos de conteúdo públicos, com nome para a tela.
+	 *
+	 * @return array
+	 */
+	public static function post_types() {
+		$out = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
+			if ( 'attachment' !== $type->name ) {
+				$out[ $type->name ] = $type->labels->name;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Título e tipo de cada página citada nas regras, para a tela.
+	 *
+	 * @param array $rules Regras.
+	 * @return array
+	 */
+	public static function rule_titles( $rules ) {
+		$out = array();
+		foreach ( $rules as $rule ) {
+			foreach ( isset( $rule['ids'] ) ? (array) $rule['ids'] : array() as $id ) {
+				$out[ (int) $id ] = get_post( $id ) ? self::post_label( $id ) : sprintf( 'Página apagada (%d)', $id );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Nome de um conteúdo para a tela.
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	public static function post_label( $id ) {
+		$type  = get_post_type_object( (string) get_post_type( $id ) );
+		$title = trim( wp_specialchars_decode( wp_strip_all_tags( get_the_title( $id ) ), ENT_QUOTES ) );
+		return ( '' === $title ? 'Sem título' : $title ) . ( $type ? ' (' . $type->labels->singular_name . ')' : '' );
 	}
 
 	/**
@@ -255,8 +299,8 @@ class ML_Optimize_Pro_Script_Manager {
 			}
 			$clean[] = array(
 				'scope'      => isset( $rule['scope'] ) ? sanitize_key( $rule['scope'] ) : 'everywhere',
-				'ids'        => isset( $rule['ids'] ) ? array_map( 'absint', (array) $rule['ids'] ) : array(),
-				'post_types' => isset( $rule['post_types'] ) ? array_map( 'sanitize_key', (array) $rule['post_types'] ) : array(),
+				'ids'        => isset( $rule['ids'] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) $rule['ids'] ) ) ) ) : array(),
+				'post_types' => isset( $rule['post_types'] ) ? array_values( array_unique( array_filter( array_map( 'sanitize_key', (array) $rule['post_types'] ) ) ) ) : array(),
 				'handles'    => $handles,
 				'type'       => isset( $rule['type'] ) ? sanitize_key( $rule['type'] ) : 'all',
 				'device'     => isset( $rule['device'] ) ? sanitize_key( $rule['device'] ) : 'all',

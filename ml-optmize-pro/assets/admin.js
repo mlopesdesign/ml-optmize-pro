@@ -103,6 +103,8 @@
 		const $form = $btn.closest('form');
 		const module = $btn.data('save') || $form.data('module');
 		const $status = $form.find('.mlopt-save-status');
+		const problem = module === 'script_manager' ? ruleProblem() : '';
+		if (problem) { setStatus($status, problem, 'error'); return; }
 		$btn.prop('disabled', true);
 		setStatus($status, strings.saving || 'Salvando...');
 
@@ -232,7 +234,7 @@
 		'<div class="mlopt-rule" data-idx="' + idx + '">' +
 			'<select class="mlopt-rule-scope" data-k="scope">' +
 				'<option value="everywhere">Em toda parte</option>' +
-				'<option value="current">Página ou post atual</option>' +
+				'<option value="current">Páginas e posts escolhidos</option>' +
 				'<option value="post_type">Por tipo de conteúdo</option>' +
 				'<option value="archive">Listas e categorias</option>' +
 				'<option value="front_page">Página inicial</option>' +
@@ -240,6 +242,7 @@
 				'<option value="search">Busca</option>' +
 				'<option value="404">Página não encontrada</option>' +
 			'</select>' +
+			'<div class="mlopt-rule-target" hidden></div>' +
 			'<input type="text" class="mlopt-rule-handles" placeholder="nome1, nome2, /trecho/" data-k="handles" />' +
 			'<select class="mlopt-rule-type" data-k="type">' +
 				'<option value="all">Script e CSS</option>' +
@@ -257,6 +260,74 @@
 			'</div>' +
 		'</div>';
 	}
+	// Alvo da regra: páginas escolhidas pelo título ou tipos de conteúdo.
+	function chip(id, label) {
+		return $('<span class="mlopt-chip">').attr('data-id', id).text(label)
+			.append($('<button type="button" class="mlopt-chip-del">').attr('aria-label', strings.ruleRemove + ': ' + label).text('×'));
+	}
+	function renderTarget($r, ids, types) {
+		const $t = $r.find('.mlopt-rule-target').empty();
+		const scope = $r.find('[data-k="scope"]').val();
+		$t.prop('hidden', scope !== 'current' && scope !== 'post_type');
+		if (scope === 'current') {
+			const $chips = $('<div class="mlopt-chips">');
+			ids.forEach(function(id){ $chips.append(chip(id, (window.mloptRuleTitles || {})[id] || '#' + id)); });
+			$t.append($('<input type="text" class="mlopt-rule-search" autocomplete="off">').attr({ placeholder: strings.ruleSearch, 'aria-label': strings.ruleSearch }), $('<div class="mlopt-rule-results" hidden>'), $chips);
+		} else if (scope === 'post_type') {
+			const $list = $('<div class="mlopt-rule-types">');
+			Object.keys(window.mloptPostTypes || {}).forEach(function(k){
+				$list.append($('<label>').append($('<input type="checkbox">').val(k).prop('checked', types.indexOf(k) !== -1), document.createTextNode(' ' + window.mloptPostTypes[k])));
+			});
+			$t.append($list);
+		}
+	}
+	function readTarget($r) {
+		return {
+			ids: $r.find('.mlopt-chip').map(function(){ return parseInt($(this).attr('data-id'), 10); }).get(),
+			post_types: $r.find('.mlopt-rule-types input:checked').map(function(){ return this.value; }).get()
+		};
+	}
+	$(document).on('change', '.mlopt-rule-scope', function(){ renderTarget($(this).closest('.mlopt-rule'), [], []); });
+	$(document).on('click', '.mlopt-chip-del', function(){ $(this).closest('.mlopt-chip').remove(); });
+	$(document).on('keydown', '.mlopt-rule-search', function(e){ if (e.key === 'Enter') e.preventDefault(); });
+	let searchTimer = 0, searchTurn = 0;
+	$(document).on('input focus', '.mlopt-rule-search', function(){
+		const $in = $(this), $res = $in.siblings('.mlopt-rule-results'), turn = ++searchTurn;
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(function(){
+			mloptAjax('ml_optimize_pro_find_posts', { term: $in.val() }).done(function(r){
+				if (turn !== searchTurn) return;
+				const posts = (r && r.success && r.data.posts) || [];
+				$res.empty().prop('hidden', false);
+				posts.forEach(function(x){ $res.append($('<button type="button" class="mlopt-rule-pick">').attr('data-id', x.id).text(x.label)); });
+				if (!posts.length) $res.append($('<p>').text(strings.ruleNoResult));
+			});
+		}, 250);
+	});
+	$(document).on('click', '.mlopt-rule-pick', function(){
+		const $t = $(this).closest('.mlopt-rule-target'), id = $(this).attr('data-id');
+		if (!$t.find('.mlopt-chip[data-id="' + id + '"]').length) $t.find('.mlopt-chips').append(chip(id, $(this).text()));
+		$t.find('.mlopt-rule-results').prop('hidden', true);
+		$t.find('.mlopt-rule-search').val('');
+	});
+	$(document).on('click', function(e){
+		if (!$(e.target).closest('.mlopt-rule-target').length) { searchTurn++; $('.mlopt-rule-results').prop('hidden', true); }
+	});
+	// Regra pela metade não é salva em silêncio: mostra qual é e o que falta.
+	function ruleProblem() {
+		let problem = '';
+		$rules.children('.mlopt-rule').removeClass('is-incomplete').each(function(){
+			const $r = $(this), scope = $r.find('[data-k="scope"]').val(), t = readTarget($r);
+			const noTarget = (scope === 'current' && !t.ids.length) || (scope === 'post_type' && !t.post_types.length);
+			const noHandle = !$r.find('[data-k="handles"]').val().trim();
+			if (noTarget || noHandle) {
+				$r.addClass('is-incomplete');
+				problem = problem || (noTarget ? strings.rulePick : strings.ruleHandles);
+			}
+		});
+		return problem;
+	}
+
 	function collectRules() {
 		const out = [];
 		$rules.children('.mlopt-rule').each(function(){
@@ -270,7 +341,7 @@
 				}
 				rule[k] = v;
 			});
-			if (rule.handles && rule.handles.length) out.push(Object.assign({}, $r.data('extra') || {}, rule));
+			if (rule.handles && rule.handles.length) out.push(Object.assign(rule, readTarget($r)));
 		});
 		return out;
 	}
@@ -293,7 +364,7 @@
 			$r.find('[data-k="type"]').val(r.type || 'all');
 			$r.find('[data-k="device"]').val(r.device || 'all');
 			$r.find('[data-k="note"]').val(r.note || '');
-			$r.data('extra', { ids: r.ids || [], post_types: r.post_types || [] });
+			renderTarget($r, r.ids || [], r.post_types || []);
 		});
 	}
 })(jQuery);

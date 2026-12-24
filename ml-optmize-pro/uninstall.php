@@ -66,6 +66,11 @@ if ( is_dir( $cache_dir ) ) {
 	ml_optimize_pro_uninstall_rmdir_recursive( $cache_dir );
 }
 
+$files_dir = WP_CONTENT_DIR . '/cache/ml-optmize-pro-arquivos';
+if ( is_dir( $files_dir ) ) {
+	ml_optimize_pro_uninstall_rmdir_recursive( $files_dir );
+}
+
 // 6. Limpa schedules.
 wp_clear_scheduled_hook( 'ml_optimize_pro_preload_event' );
 wp_clear_scheduled_hook( 'ml_optimize_pro_db_cleanup_event' );

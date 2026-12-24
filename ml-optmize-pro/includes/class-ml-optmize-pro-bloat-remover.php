@@ -146,9 +146,11 @@ class ML_Optimize_Pro_Bloat_Remover {
 
 	/** Dashicons. */
 	public static function disable_dashicons() {
-		if ( ! is_user_logged_in() ) {
-			wp_deregister_style( 'dashicons' );
+		if ( is_user_logged_in() ) {
+			return;
 		}
+		// Tirar o registro derrubava junto o CSS de quem depende dele. Agora so sai da fila.
+		wp_dequeue_style( 'dashicons' );
 	}
 
 	/** jQuery Migrate. */

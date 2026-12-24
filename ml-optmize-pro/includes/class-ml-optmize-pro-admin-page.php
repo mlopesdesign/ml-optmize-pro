@@ -167,18 +167,18 @@ class ML_Optimize_Pro_Admin_Page {
 		<form method="post" class="mlopt-form" data-module="files">
 			<?php self::render_nonce_field(); ?>
 			<?php self::module_open_card( 'Reduzir' ); ?>
-				<?php self::field_toggle( 'minify_html', 'Reduzir HTML', 'Retira comentários e espaços da página.' ); ?>
-				<?php self::field_toggle( 'minify_css', 'Reduzir CSS', 'Diminui o tamanho do CSS.' ); ?>
-				<?php self::field_toggle( 'minify_js', 'Reduzir JavaScript', 'Diminui o tamanho do JavaScript.' ); ?>
+				<?php self::field_toggle( 'minify_html', 'Reduzir HTML', 'Retira comentários e espaços repetidos. Scripts, estilos e textos formatados ficam intactos.' ); ?>
+				<?php self::field_toggle( 'minify_css', 'Reduzir CSS', 'Entrega uma cópia menor de cada CSS dos plugins e do WordPress. O CSS do tema não é tocado.' ); ?>
+				<?php self::field_toggle( 'minify_js', 'Reduzir JavaScript', 'Sem efeito: sua escolha fica guardada, mas o plugin não altera mais o código dos scripts, porque isso podia quebrar o site.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'Juntar' ); ?>
-				<?php self::field_toggle( 'combine_css', 'Juntar CSS', 'Agrupa o CSS em um arquivo. Em HTTP/2, prefira desligado.' ); ?>
-				<?php self::field_toggle( 'combine_js', 'Juntar JavaScript', 'Agrupa o JavaScript em um arquivo. Em HTTP/2, prefira desligado.' ); ?>
+				<?php self::field_toggle( 'combine_css', 'Juntar CSS', 'Agrupa os CSS vizinhos, sem mudar a ordem. Em HTTP/2, prefira desligado.' ); ?>
+				<?php self::field_toggle( 'combine_js', 'Juntar JavaScript', 'Agrupa os scripts vizinhos, sem mudar a ordem. Em HTTP/2, prefira desligado.' ); ?>
 			<?php self::module_close_card(); ?>
 
 			<?php self::module_open_card( 'JavaScript' ); ?>
-				<?php self::field_toggle( 'defer_js', 'Adiar JavaScript', 'Os scripts não essenciais carregam depois da página.' ); ?>
+				<?php self::field_toggle( 'defer_js', 'Adiar JavaScript', 'Os scripts que podem esperar carregam depois da página. O WordPress decide quais, pela dependência entre eles.' ); ?>
 				<?php self::field_toggle( 'delay_js', 'Esperar a primeira interação', 'O JavaScript só roda quando a pessoa mexe na página. Pode afetar sites que dependem dele logo na abertura.' ); ?>
 				<?php self::field_textarea( 'delay_js_exclusions', 'Exceções (uma palavra por linha)', 'Scripts que tiverem essas palavras não esperam.' ); ?>
 			<?php self::module_close_card(); ?>
@@ -248,7 +248,9 @@ class ML_Optimize_Pro_Admin_Page {
 		</form>
 
 		<script>
-		window.mloptRules = <?php echo wp_json_encode( $rules ); ?>;
+		window.mloptRules = <?php echo wp_json_encode( $rules, JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
+		window.mloptRuleTitles = <?php echo wp_json_encode( (object) ML_Optimize_Pro_Script_Manager::rule_titles( $rules ), JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
+		window.mloptPostTypes = <?php echo wp_json_encode( ML_Optimize_Pro_Script_Manager::post_types(), JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
 		</script>
 		<?php
 	}

@@ -37,6 +37,7 @@ class ML_Optimize_Pro_Admin {
 		add_action( 'wp_ajax_ml_optimize_pro_reset_settings', array( __CLASS__, 'ajax_reset_settings' ) );
 		add_action( 'wp_ajax_ml_optimize_pro_export_settings', array( __CLASS__, 'ajax_export_settings' ) );
 		add_action( 'wp_ajax_ml_optimize_pro_import_settings', array( __CLASS__, 'ajax_import_settings' ) );
+		add_action( 'wp_ajax_ml_optimize_pro_find_posts', array( __CLASS__, 'ajax_find_posts' ) );
 		add_action( 'wp_ajax_ml_optimize_pro_clear_logs', array( __CLASS__, 'ajax_clear_logs' ) );
 		add_action( 'wp_ajax_ml_optimize_pro_check_update', array( __CLASS__, 'ajax_check_update' ) );
 		add_action( 'wp_ajax_ml_optimize_pro_get_enqueued', array( __CLASS__, 'ajax_get_enqueued' ) );
@@ -153,6 +154,11 @@ class ML_Optimize_Pro_Admin {
 				'dbSkipped'     => __( 'Tabelas grandes puladas: %d', 'ml-optmize-pro' ),
 				'updateFound'   => __( 'Versão publicada: %s', 'ml-optmize-pro' ),
 				'updateNone'    => __( 'Não foi possível consultar agora', 'ml-optmize-pro' ),
+				'ruleSearch'    => __( 'Digite parte do título da página ou do post', 'ml-optmize-pro' ),
+				'ruleNoResult'  => __( 'Nada encontrado', 'ml-optmize-pro' ),
+				'ruleRemove'    => __( 'Tirar da regra', 'ml-optmize-pro' ),
+				'rulePick'      => __( 'Escolha ao menos uma página ou um tipo de conteúdo na regra marcada.', 'ml-optmize-pro' ),
+				'ruleHandles'   => __( 'Escreva o nome do script na regra marcada.', 'ml-optmize-pro' ),
 				'rulesApplied'  => __( 'Regras aplicadas', 'ml-optmize-pro' ),
 				'confirmDelete' => __( 'Excluir esta regra?', 'ml-optmize-pro' ),
 				'saving'        => __( 'Salvando...', 'ml-optmize-pro' ),
@@ -290,6 +296,7 @@ class ML_Optimize_Pro_Admin {
 		}
 		ML_Optimize_Pro_License::guard_write( true );
 		ML_Optimize_Pro_Settings::reset();
+		ML_Optimize_Pro_Cache::purge_all();
 		ML_Optimize_Pro_Logs::add( 'settings', 'Configurações restauradas para o padrão.', 'warning' );
 		wp_send_json_success();
 	}
@@ -390,6 +397,8 @@ class ML_Optimize_Pro_Admin {
 		}
 		$bc_before = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
 		ML_Optimize_Pro_Settings::save( $clean );
+		// A página guardada foi feita com a configuração antiga.
+		ML_Optimize_Pro_Cache::purge_all();
 		$bc_after = array( (int) ML_Optimize_Pro_Settings::get( 'browser_cache_enabled' ), (int) ML_Optimize_Pro_Settings::get( 'browser_cache_expiry' ) );
 		// Também quando o arquivo não bate com a opção (uma gravação anterior pode ter sido desfeita).
 		$bc_differs = in_array( ML_Optimize_Pro_Browser_Cache::detect_server(), array( 'apache', 'litespeed' ), true ) && (bool) $bc_after[0] !== ML_Optimize_Pro_Browser_Cache::is_applied();
@@ -490,6 +499,36 @@ class ML_Optimize_Pro_Admin {
 			ML_Optimize_Pro_Script_Manager::save_rules( $rules );
 		}
 		wp_send_json_success();
+	}
+
+	/**
+	 * Procura páginas e posts pelo título, para as regras do Gerenciador de scripts.
+	 */
+	public static function ajax_find_posts() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permissão negada.', 'ml-optmize-pro' ) ), 403 );
+		}
+		$term  = isset( $_POST['term'] ) ? sanitize_text_field( wp_unslash( $_POST['term'] ) ) : '';
+		$found = array();
+		foreach ( get_posts(
+			array(
+				's'                => $term,
+				'search_columns'   => array( 'post_title' ),
+				'post_type'        => array_keys( ML_Optimize_Pro_Script_Manager::post_types() ),
+				'post_status'      => array( 'publish', 'private' ),
+				'posts_per_page'   => 20,
+				'orderby'          => 'title',
+				'order'            => 'ASC',
+				'suppress_filters' => true,
+			)
+		) as $post ) {
+			$found[] = array(
+				'id'    => $post->ID,
+				'label' => ML_Optimize_Pro_Script_Manager::post_label( $post->ID ),
+			);
+		}
+		wp_send_json_success( array( 'posts' => $found ) );
 	}
 
 	/**
