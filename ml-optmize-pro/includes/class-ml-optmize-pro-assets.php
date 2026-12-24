@@ -232,7 +232,7 @@ class ML_Optimize_Pro_Assets {
 	private static function read_css( $item, $minify ) {
 		$css = file_get_contents( $item['file'] );
 		// image-set("a.png" 1x) aceita endereço sem url(): esse arquivo fica como está.
-		if ( ! is_string( $css ) || preg_match( '~image-set\([^;{}]*?[(,\s]["\'](?!https?:|/|data:)~i', $css ) ) {
+		if ( ! is_string( $css ) || preg_match( '~image-set\((?:[^;{}]*?[(,\s])?["\'](?!https?:|/|data:)~i', $css ) ) {
 			return null;
 		}
 		$css  = preg_replace( '/^\xEF\xBB\xBF/', '', $css );

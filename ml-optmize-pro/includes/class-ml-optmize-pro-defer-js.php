@@ -16,6 +16,11 @@ class ML_Optimize_Pro_Defer_JS {
 	const CACHE_KEY_EXCLUDED = 'ml_optimize_pro_defer_excluded';
 
 	/**
+	 * Abertura de uma tag de script, com ">" permitido dentro de aspas.
+	 */
+	const OPEN_TAG = '<script\b(?:=\s*"[^"]*"|=\s*\'[^\']*\'|=(?!\s*["\'])|[^<>=]++)*+>';
+
+	/**
 	 * Registra hooks.
 	 */
 	public static function register() {
@@ -57,7 +62,7 @@ class ML_Optimize_Pro_Defer_JS {
 		if ( ! is_string( $html ) || false === strpos( $html, 'data-wp-strategy' ) ) {
 			return $html;
 		}
-		$parts = preg_split( '#(<!--.*?-->|<script\b[^>]*>.*?</script\s*>)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$parts = preg_split( '#(<!--.*?-->|' . self::OPEN_TAG . '.*?</script\s*>)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
 		if ( ! is_array( $parts ) ) {
 			return str_replace( ' defer data-wp-strategy=', ' data-wp-strategy=', $html );
 		}
@@ -66,8 +71,9 @@ class ML_Optimize_Pro_Defer_JS {
 			if ( 0 !== stripos( $parts[ $i ], '<script' ) ) {
 				continue;
 			}
-			$end  = strpos( $parts[ $i ], '>' );
-			$open = substr( $parts[ $i ], 0, $end );
+			preg_match( '#^' . self::OPEN_TAG . '#i', $parts[ $i ], $tag );
+			$end  = strlen( $tag[0] ) - 1;
+			$open = substr( $tag[0], 0, $end );
 			if ( $raw && false !== strpos( $open, 'data-wp-strategy' ) ) {
 				$parts[ $i ] = preg_replace( '/\sdefer(?:=(["\'])(?:defer)?\1)?(?=\s|$)/i', '', $open ) . substr( $parts[ $i ], $end );
 			}
