@@ -269,7 +269,7 @@ class ML_Optimize_Pro_Admin_Page {
 				<?php self::field_toggle( 'bloat_embeds', 'Desligar incorporação do WordPress', 'Retira os scripts que incorporam posts de outros sites.' ); ?>
 				<?php self::field_toggle( 'bloat_dashicons', 'Desligar ícones do painel no site', 'Visitantes não carregam os ícones do painel (Dashicons).' ); ?>
 				<?php self::field_toggle( 'bloat_jquery_migrate', 'Remover jQuery Migrate', 'Temas atuais não precisam dele.' ); ?>
-				<?php self::field_toggle( 'bloat_query_strings', 'Retirar a versão dos arquivos', 'Retira o ?ver= do endereço de CSS e JavaScript.' ); ?>
+				<?php self::field_toggle( 'bloat_query_strings', 'Retirar a versão dos arquivos', 'Retira o ?ver= do endereço de CSS e JavaScript. Com o cache do navegador ligado, ele fica, para ninguém receber arquivo velho depois de uma atualização.' ); ?>
 				<?php self::field_toggle( 'bloat_wp_version', 'Esconder a versão do WordPress', 'A versão deixa de aparecer no código da página.' ); ?>
 				<?php self::field_toggle( 'bloat_rsd_link', 'Retirar o link RSD', 'Só serve para editores externos antigos.' ); ?>
 				<?php self::field_toggle( 'bloat_shortlink', 'Retirar o link curto', 'Retira o link curto do código da página.' ); ?>
