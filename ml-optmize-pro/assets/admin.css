@@ -123,6 +123,10 @@ html:has(> :is(.toplevel_page_ml-optmize-pro,.ml-optimize-pro_page_ml-optmize-pr
 .ml-optmize-pro-admin :is(input,textarea)::placeholder { color: var(--mlopt-suave); }
 .ml-optmize-pro-admin select { padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F2F2F2' stroke-width='1.6'/%3E%3C/svg%3E"); background-position: right 14px center; background-size: 12px 8px; background-repeat: no-repeat; }
 .ml-optmize-pro-admin select:hover { color: var(--mlopt-branco); }
+/* Listas suspensas: o #wpbody vence as cores que o WordPress ou outro plugin põem em select e option */
+#wpbody .ml-optmize-pro-admin :is(select,select:hover,select:focus,select:disabled) { color-scheme: dark; background-color: #2D2D2D; color: #FFFFFF; -webkit-text-fill-color: #FFFFFF; opacity: 1; }
+#wpbody .ml-optmize-pro-admin :is(select option,select optgroup) { background-color: #2D2D2D; color: #FFFFFF; -webkit-text-fill-color: #FFFFFF; }
+#wpbody .ml-optmize-pro-admin select option:is(:checked,:hover,:focus) { background-color: #E8711A; color: #FFFFFF; }
 .ml-optmize-pro-admin textarea { min-height: 104px; resize: vertical; }
 .mlopt-details { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--mlopt-linha); }
 .mlopt-details summary { color: var(--mlopt-claro); font-weight: 600; cursor: pointer; }

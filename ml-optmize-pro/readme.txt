@@ -4,7 +4,7 @@ Tags: performance, cache, optimization, core web vitals, speed, lazy load, cdn, 
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -139,6 +139,9 @@ Em ML Optimize Pro > Modulos, desligue o switch. Todas as otimizacoes sao granul
 6. Database cleanup
 
 == Changelog ==
+
+= 1.2.2 =
+* Corrigido: texto das listas suspensas do painel apagado ou invisível sobre o fundo escuro. Só cor mudou.
 
 = 1.2.1 =
 * Corrigido (crítico): "Reduzir HTML" apagava os scripts e os estilos da página. Agora só tira comentários e espaços repetidos do texto; script, estilo, pre, textarea e code passam intactos.
